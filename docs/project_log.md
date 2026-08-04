@@ -115,6 +115,18 @@ the request construction. `fetch_gbif.py` wraps every search call in retry-with-
 exponential-backoff (up to 6 attempts) to ride this out rather than fail the whole fetch
 on one bad request.
 
+**Results**: fetch completed cleanly, every year hit its full per-year quota (no year came
+up short, so the retry logic successfully rode out the API flakiness rather than silently
+under-filling). 28,360 presence rows (30,000 target; shortfall is the coordinate-
+uncertainty filter, not fetch failures) and 17,951 target-group background rows (20,000
+target), zero nulls in either, dates spanning 2015-01-01 to 2025-02 (2025 is partial —
+real-world GBIF indexing lag, not a bug). Note: `country=US` in the query includes all US
+territory, not just the continental US — checked the fetched coordinates and only 27 of
+28,360 presence rows (0.1%) fall outside the CONUS bounding box (Alaska, presumably).
+Negligible, and LCMAP's land-cover raster has no data outside CONUS anyway, so these rows
+will be dropped naturally by the existing NaN-feature filter in Task 7 rather than needing
+a dedicated bounding-box filter at fetch time.
+
 ### Task 5: WorldClim + land-cover download — significant deviation from plan
 
 **WorldClim**: worked exactly as planned. The direct-download URL pattern
