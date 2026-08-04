@@ -1,0 +1,148 @@
+# Project Log
+
+Running record of decisions, justifications, deviations from plan, and results as the
+project is built — updated continuously during implementation. The frozen design lives in
+`docs/superpowers/specs/2026-08-04-bird-species-distribution-design.md`; the frozen
+implementation plan in `docs/superpowers/plans/2026-08-04-bird-species-distribution.md`.
+This log exists because that's an entry point for the failure-analysis and model+method
+deliverables — a decision made under time pressure is easy to forget the reasoning for by
+the time the write-up gets drafted.
+
+## Design decisions (brainstorming, pre-implementation)
+
+- **Species & scope**: American Robin, continental US, for this pass. Mallard (aquatic)
+  and Dark-eyed Junco (forest, strong seasonal migrant) planned as future species-toggle
+  additions — species is a config parameter everywhere in the code so this is a data-pull
+  + config-entry away, not a rewrite.
+- **Toggle mechanism**: interactive web app with a map (Streamlit), not a config-only
+  pipeline — explicitly what was wanted, confirmed before committing to the stack.
+- **Data source, eBird → GBIF**: started on raw eBird (true presence/absence via complete
+  checklists + effort covariates — the methodologically stronger option). Reversed after
+  learning eBird's data-request approval takes up to 7 days, incompatible with a 3-day
+  deadline. GBIF requires only an instant free account. Trade-off: presence-only data,
+  compensated for via target-group background sampling rather than effort covariates.
+- **Bias quantification method**: target-group background sampling (background/pseudo-
+  absence points drawn from all bird observations in GBIF, not random points) — the
+  presence-only-compatible substitute for eBird's effort-covariate approach. Centerpiece
+  of the failure analysis: compare a model trained on naive random background against one
+  trained on target-group background.
+- **Season definition**: 4 fixed meteorological seasons (not species-specific
+  breeding/non-breeding, not month-level) — simple enough for the brief's "non-specialist
+  co-instructor" bar while still telling the migration story.
+- **WorldClim monthly composites, not the 19 BIOCLIM variables**: BIOCLIM variables are
+  annual summaries, constant year-round at a given location — they can't differentiate a
+  season toggle. Fix: pull WorldClim's monthly tmin/tmax/precip layers and average the 3
+  months per season into season-specific composites, so the same location gets genuinely
+  different climate features depending on which season is selected.
+- **BIO4 + BIO15 added** (user-requested addition to the design): these two BIOCLIM
+  variables specifically measure temperature/precipitation *seasonality* (how much a
+  site's climate swings across the year) — a static, complementary signal to the
+  season-specific composites above, not a duplicate of them.
+- **Model choice — Random Forest, not a neural network**: user's coursework emphasized
+  neural nets, so this needed explicit justification, not just a default choice. Grounded
+  in: (a) small tabular feature count (~11 features) where tree ensembles are known to
+  match or beat neural nets (Grinsztajn et al. 2022), (b) ecological SDM convention (RF/
+  boosted trees/MaxEnt are the field standard), (c) near-zero tuning burden vs. a 3-day
+  clock. Backed with actual evidence, not just citation: `MLPClassifier` and
+  `LogisticRegression` trained on the same data as empirical comparison baselines.
+- **3-day timeline discovered late in brainstorming** — substantially rescoped the
+  project: single species only this pass (was drifting toward building all 3 up front),
+  precomputed prediction grid instead of live model inference in the app, no
+  hyperparameter tuning / spatial CV / SHAP. User confirmed "you drive, I follow along"
+  as the collaboration mode given the time pressure and being new to the tooling.
+- **Branch strategy**: simple feature branch (`implement-species-distribution-model`),
+  not master-direct or a full worktree — safety net for a solo sprint without the
+  directory-switching overhead of a worktree, which would matter for large data downloads.
+
+## Task-by-task execution log
+
+### Task 1: Project scaffolding — done
+Python 3.11 venv, dependencies installed cleanly (no GDAL build issues on this machine).
+Added `pytest.ini` with `pythonpath = .` — not in the original plan, but pytest couldn't
+find project-root modules from `tests/` without it (no `__init__.py` in `tests/`, so
+pytest's default import-mode only adds `tests/` itself to `sys.path`). Standard, minimal
+fix.
+
+### Task 2: Season utility — done
+Built as planned, TDD, 7/7 tests pass.
+
+### Task 3: Land-cover utility — done, then revised (see Task 5)
+Originally built against NLCD's Anderson Level II codes (16 classes) as planned. Revised
+once Task 5 discovered NLCD wasn't actually accessible — see below.
+
+### Task 4: GBIF download — in progress
+GBIF credentials confirmed set. Proceeding.
+
+### Task 5: WorldClim + land-cover download — significant deviation from plan
+
+**WorldClim**: worked exactly as planned. The direct-download URL pattern
+(`https://geodata.ucdavis.edu/climate/worldclim/2_1/base/wc2.1_{res}_{var}.zip`) verified
+during brainstorming turned out to be accurate.
+
+**Land cover — NLCD was not actually accessible**: the plan assumed a plain `nlcd`
+collection on Microsoft Planetary Computer (verified only by web search during
+brainstorming, not by querying the live API). Querying the live catalog during
+implementation found no such collection among all 135 available. Three alternatives were
+identified:
+1. `usgs-lcmap-conus-v13` on the same Planetary Computer catalog — USGS's newer product,
+   literally trained from NLCD's own classes, so methodologically close to the original
+   intent.
+2. Direct NLCD via AWS S3 (`s3://usgs-landcover/...`) — confirmed to exist, but
+   "requester pays": needs the user's own AWS credentials and incurs a real (small)
+   charge. Not something to set up without the user's explicit involvement, same
+   category as the GBIF account.
+3. ESA WorldCover on Planetary Computer — confirmed present in the catalog, different
+   (global, non-NLCD-derived) classification scheme.
+
+User chose to retry LCMAP first (with automatic fallback to WorldCover only if it failed
+again, to avoid a second round-trip). Initial attempts hit a Planetary Computer rate limit
+and then a couple of long hangs (~1-2 minutes) on `search.items()` calls — these turned
+out to be transient, not a fundamental block; a background-task retry succeeded cleanly,
+and a subsequent bbox-filtered query ran fast. **Decision: stuck with LCMAP**, did not
+need to fall back to WorldCover.
+
+**LCMAP technical details that shaped the implementation**:
+- CONUS is covered by 422 separate tiles in this collection, not one mosaic — required
+  `odc-stac` (added as a new dependency, not in the original requirements.txt) to load and
+  mosaic tiles into one array rather than the single-`rioxarray.open_rasterio()` call the
+  plan assumed for NLCD.
+- All 422 tiles share the same nominal per-year `datetime` (confirmed via a small-scale
+  test before committing to the full download) — odc-stac's default time-based grouping
+  therefore merges them into a single time slice automatically; no manual multi-tile
+  merge logic was needed.
+- `lcpri` (Primary Land Cover) band, nodata=0, valid classes 1-8 (uint8) — confirmed
+  nodata is numerically lower than every valid class, so mosaicking overlapping tile edges
+  via a `max()` reduction is correct (real data always wins over nodata gaps).
+- Downsampled from LCMAP's native 30m to 100m during the mosaic load (`resampling=
+  "nearest"`, required for categorical data — bilinear or other continuous resampling
+  would corrupt class codes). 100m is still far finer than the 1km land-cover buffers it
+  feeds into, and keeps the CONUS mosaic laptop-tractable.
+
+**Classification scheme changed** (cascading edit to already-committed Task 3 code):
+LCMAP's Primary Land Cover uses an Anderson Level 1-equivalent 8-class scheme, not NLCD's
+16-21 Level II classes. `landcover_utils.py` was revised: 1=Developed→urban,
+2=Cropland→agriculture, 3=Grass/Shrub→grassland_shrub, 4=Tree Cover→forest,
+5=Wetland→wetland, 6=Water→water, 7=Ice/Snow and 8=Barren→"other" (unmapped, same as
+NLCD's barren-land handling). The 6 collapsed output groups (`pct_forest`, `pct_wetland`,
+etc.) are unchanged — only the *input* code scheme changed, so nothing downstream of
+Task 3 needed to change. Tests updated and re-verified (7/7 pass) before re-committing.
+
+**Verification**: mosaic covers the full CONUS bbox at 100m, ~52% nodata — matches the
+expected ratio of CONUS's actual landmass to its own lon/lat bounding rectangle (the rest
+is ocean/Canada/Mexico/Great Lakes, not a mosaicking bug). Class distribution among valid
+pixels (35% grass/shrub, 26% forest, 24% cropland, 5% water, 4% urban) lines up with known
+CONUS land-use figures — good sign the mosaic and class mapping are both correct.
+
+**Worth citing in the failure analysis**: this is itself a real, honest example of the
+citizen-science-adjacent tooling landscape shifting under a project — the specific dataset
+named in the original assignment brief (NLCD) turned out not to be reachable through the
+access path that was planned, and the actual substitute (LCMAP) is trained *from* NLCD but
+is not NLCD. Worth one sentence rather than presenting the land-cover feature as if NLCD
+were used unmodified.
+
+### Task 6: Naive random background generation — done
+Built as planned, TDD, 3/3 tests pass. 20,000 points × 4 seasons = 80,000 rows generated.
+
+### Task 7: Feature engineering pipeline — in progress
+Code and the one automated test (synthetic-raster seasonal-composite arithmetic) written
+and passing while waiting on Tasks 4/5's real data; full pipeline run pending.

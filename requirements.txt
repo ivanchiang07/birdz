@@ -9,6 +9,7 @@ requests
 pystac-client
 planetary-computer
 rioxarray
+odc-stac
 streamlit
 plotly
 joblib
