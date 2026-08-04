@@ -370,3 +370,23 @@ update: Summer shows visibly more green/teal spread through the western mountain
 compared to Winter's more uniform high-suitability yellow across most of CONUS, a
 plausible breeding-vs-wintering-ground climate difference. Feature-importance panel
 populates with the same top-5 features from Task 10's output.
+
+### Task 12-13: README and written deliverables — done
+
+README, `docs/model_method.md`, `docs/failure_analysis.md`, `writeup.md`, and
+`talk_outline.md` all written from the actual pipeline outputs (`models/model_comparison.csv`,
+`outputs/feature_importance_comparison.csv`, `outputs/bias_comparison_summary.md`), not
+placeholder structure. Also generated `outputs/headline_figure_bias_comparison.png` — a
+side-by-side winter suitability map for Model A vs. Model B — since a described-but-not-
+shown "headline figure" would undersell the actual finding. It came out unexpectedly
+clean: Model A visibly shows bright suitability spikes concentrated in isolated points
+against an otherwise dark map (the urban-proximity shortcut, literally visible), while
+Model B shows a smooth, ecologically coherent gradient — higher in the well-watered
+East/Midwest, tapering off toward the arid Southwest/Mountain West, matching known Robin
+range patterns. The clearest single artifact this project produced for explaining the
+bias-correction result to a non-specialist.
+
+**Final state**: all 19 automated tests pass (`pytest`). All 13 plan tasks complete. The
+task-tracking system was reset partway through (likely a context-compaction side effect on
+this long session) but the actual project state — files, git history, this log — was
+unaffected; the tracker was rebuilt from the real state rather than guessed.
