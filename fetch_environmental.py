@@ -10,6 +10,7 @@ LANDCOVER_COLLECTION_ID = "usgs-lcmap-conus-v13"
 LANDCOVER_ASSET = "lcpri"
 
 WORLDCLIM_BASE_URL = "https://geodata.ucdavis.edu/climate/worldclim/2_1/base"
+US_STATES_GEOJSON_URL = "https://raw.githubusercontent.com/PublicaMundi/MappingAPI/master/data/geojson/us-states.json"
 
 
 def _download_zip(url: str, zip_path: str) -> None:
@@ -98,6 +99,20 @@ def download_landcover_conus(year: int, out_path: str, resolution_m: float = 100
     return out_path
 
 
+def download_us_states_geojson(out_path: str) -> str:
+    """State boundary outlines for the app's map layer -- display reference data, not
+    used in modeling, so a static one-time fetch rather than part of the feature
+    pipeline proper."""
+    if os.path.exists(out_path):
+        return out_path
+    os.makedirs(os.path.dirname(out_path), exist_ok=True)
+    resp = requests.get(US_STATES_GEOJSON_URL, timeout=30)
+    resp.raise_for_status()
+    with open(out_path, "wb") as f:
+        f.write(resp.content)
+    return out_path
+
+
 if __name__ == "__main__":
     from config import RAW_DIR, LANDCOVER_YEAR
 
@@ -108,3 +123,5 @@ if __name__ == "__main__":
     print(f"BIO4: {bio_paths['bio4']}, BIO15: {bio_paths['bio15']}")
     landcover_path = download_landcover_conus(LANDCOVER_YEAR, f"{RAW_DIR}/landcover/landcover_conus_{LANDCOVER_YEAR}.tif")
     print(f"Land cover saved to {landcover_path}")
+    states_path = download_us_states_geojson(f"{RAW_DIR}/geo/us_states.geojson")
+    print(f"US states GeoJSON saved to {states_path}")

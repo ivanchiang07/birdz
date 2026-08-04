@@ -386,6 +386,38 @@ East/Midwest, tapering off toward the arid Southwest/Mountain West, matching kno
 range patterns. The clearest single artifact this project produced for explaining the
 bias-correction result to a non-specialist.
 
+### Post-completion: Streamlit app polish (user-requested)
+
+Three issues raised after the initial build: (1) heatmap colors unstable across zoom
+levels — zoomed out enough to see the whole country, everything looked yellow (suitability
+~1); (2) no state outlines; (3) eventually, clickable points linking to Google Earth
+(explicitly deferred by the user — not built now).
+
+**Root cause of (1)**: `density_map` (and its predecessor `density_mapbox`) renders a
+*kernel-density estimate* with `radius` in screen pixels, not a direct per-point value
+mapping. At low zoom, many grid points fall within one pixel's kernel and their
+z-values accumulate/blend, saturating the color toward the top of the scale regardless of
+what any individual point's actual value is. Since the data here is already a fixed
+0.25° grid with one stable value per cell, a density estimate was the wrong chart type
+for this data in the first place — not a tunable parameter, a wrong-tool problem. Fixed
+by switching to `scatter_map`, which maps each point's color directly and stably to its
+own value, independent of zoom or how many neighbors are visible. Verified by testing
+multiple zoom levels in both directions (3 clicks out, 3+ clicks in from the default) and
+confirming the color pattern's texture stays consistent rather than washing toward yellow.
+Trade-off worth naming: at very high zoom, gaps between the fixed 0.25° grid points will
+become visible as discrete dots rather than a continuous surface — inherent to
+scatter-based rendering of a fixed grid, not fixable without a true raster overlay.
+
+**(2) State outlines**: added a `us-states.geojson` (50 states + DC + PR) as a
+`map.layers` line overlay. Fetched once via a new `download_us_states_geojson()` in
+`fetch_environmental.py`, consistent with the pipeline's existing "fetch scripts
+committed, fetched data gitignored" pattern — kept separate from the main environmental
+fetch since it's static display/reference data, not a modeling input.
+
+**(3) Clickable points -> Google Earth**: not built, per explicit "eventually" framing.
+Noted here so it isn't lost: Streamlit's `st.plotly_chart(..., on_select=...)` click-event
+API is the natural mechanism when this gets picked up.
+
 **Final state**: all 19 automated tests pass (`pytest`). All 13 plan tasks complete. The
 task-tracking system was reset partway through (likely a context-compaction side effect on
 this long session) but the actual project state — files, git history, this log — was
