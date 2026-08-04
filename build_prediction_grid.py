@@ -48,12 +48,26 @@ def _default_raster_paths():
     return seasonal_paths, bio_paths, nlcd_path
 
 
+MODEL_BUNDLES = {
+    "naive": "model_a_rf_naive.joblib",
+    "target_group": "model_b_rf_targetgroup.joblib",
+}
+
+
 if __name__ == "__main__":
     from config import PROCESSED_DIR, MODELS_DIR
 
     seasonal_paths, bio_paths, nlcd_path = _default_raster_paths()
-    model_bundle = joblib.load(f"{MODELS_DIR}/model_b_rf_targetgroup.joblib")
     grid = build_conus_grid()
-    predictions = predict_all_seasons(model_bundle, grid, seasonal_paths, bio_paths, nlcd_path)
-    predictions.to_csv(f"{PROCESSED_DIR}/prediction_grid.csv", index=False)
-    print(f"Prediction grid: {len(predictions)} rows across {len(SEASONS)} seasons")
+
+    all_predictions = []
+    for model_key, filename in MODEL_BUNDLES.items():
+        model_bundle = joblib.load(f"{MODELS_DIR}/{filename}")
+        predictions = predict_all_seasons(model_bundle, grid, seasonal_paths, bio_paths, nlcd_path)
+        predictions["model"] = model_key
+        all_predictions.append(predictions)
+        print(f"{model_key}: {len(predictions)} rows across {len(SEASONS)} seasons")
+
+    combined = pd.concat(all_predictions, ignore_index=True)
+    combined.to_csv(f"{PROCESSED_DIR}/prediction_grid.csv", index=False)
+    print(f"Prediction grid: {len(combined)} total rows ({', '.join(MODEL_BUNDLES)})")
