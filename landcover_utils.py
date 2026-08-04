@@ -1,25 +1,26 @@
-"""Pure NLCD class-code -> collapsed group logic.
+"""Pure land-cover class-code -> collapsed group logic.
 
-NLCD codes per the Anderson Level II legend (CONUS subset):
-11/12 water, 21-24 developed/urban, 31 barren, 41-43 forest, 52 shrub/scrub,
-71 grassland, 81-82 agriculture, 90/95 wetlands.
+Source: USGS LCMAP Primary Land Cover (lcpri band), an Anderson Level 1-equivalent
+8-class scheme (Planetary Computer's `usgs-lcmap-conus-v13` collection). Swapped in for
+NLCD when NLCD access proved unreliable during implementation (see Task 5 of the
+implementation plan) — codes: 1 Developed, 2 Cropland, 3 Grass/Shrub, 4 Tree Cover,
+5 Wetland, 6 Water, 7 Ice/Snow, 8 Barren.
 """
 
 _GROUP_KEYS = ["forest", "wetland", "urban", "agriculture", "grassland_shrub", "water"]
 
-NLCD_CLASS_GROUPS = {
-    11: "water", 12: "water",
-    21: "urban", 22: "urban", 23: "urban", 24: "urban",
-    41: "forest", 42: "forest", 43: "forest",
-    52: "grassland_shrub",
-    71: "grassland_shrub",
-    81: "agriculture", 82: "agriculture",
-    90: "wetland", 95: "wetland",
+LCMAP_CLASS_GROUPS = {
+    1: "urban",
+    2: "agriculture",
+    3: "grassland_shrub",
+    4: "forest",
+    5: "wetland",
+    6: "water",
 }
 
 
-def collapse_landcover_class(nlcd_code: int) -> str:
-    return NLCD_CLASS_GROUPS.get(int(nlcd_code), "other")
+def collapse_landcover_class(landcover_code: int) -> str:
+    return LCMAP_CLASS_GROUPS.get(int(landcover_code), "other")
 
 
 def compute_group_percentages(codes) -> dict:
