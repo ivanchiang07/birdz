@@ -22,13 +22,26 @@ def build_seasonal_composites(monthly_paths: dict, out_dir: str) -> dict:
     for var, paths in monthly_paths.items():
         with rasterio.open(paths[0]) as ref:
             profile = ref.profile.copy()
+            nodata = ref.nodata
         profile.update(dtype="float32", count=1)
         for season, months in SEASON_MONTHS.items():
             arrays = []
             for m in months:
                 with rasterio.open(paths[m - 1]) as src:
                     arrays.append(src.read(1).astype("float32"))
-            composite = np.mean(arrays, axis=0)
+            stacked = np.stack(arrays, axis=0)
+            if nodata is not None:
+                # Averaging nodata sentinels directly (e.g. WorldClim's -3.4e38) can
+                # overflow float32 when 2-3 of them get summed, producing a corrupted
+                # value that no longer equals `nodata` -- silently defeating downstream
+                # nodata checks. Mask out nodata before summing instead.
+                valid = stacked != nodata
+                counts = valid.sum(axis=0)
+                with np.errstate(invalid="ignore", divide="ignore"):
+                    composite = np.where(valid, stacked, 0.0).sum(axis=0) / counts
+                composite = np.where(counts == 0, nodata, composite).astype("float32")
+            else:
+                composite = np.mean(stacked, axis=0)
             out_path = os.path.join(out_dir, f"{var}_{season}.tif")
             with rasterio.open(out_path, "w", **profile) as dst:
                 dst.write(composite, 1)
@@ -57,7 +70,15 @@ def compute_landcover_pct(nlcd_path: str, lons: np.ndarray, lats: np.ndarray, bu
             if window.width <= 0 or window.height <= 0:
                 results.append({f"pct_{g}": np.nan for g in _LANDCOVER_KEYS})
                 continue
-            data = src.read(1, window=window)
+            # boundless + fill: points near/outside the raster's edge (e.g. Alaska
+            # records against a CONUS-only raster) get a window that partially or
+            # fully falls outside actual coverage; a non-boundless read would return
+            # a truncated (possibly zero-sized) array and crash geometry_mask below.
+            fill = nodata if nodata is not None else 0
+            data = src.read(1, window=window, boundless=True, fill_value=fill)
+            if data.size == 0:
+                results.append({f"pct_{g}": np.nan for g in _LANDCOVER_KEYS})
+                continue
             win_transform = src.window_transform(window)
             mask = geometry_mask([buffer_geom], out_shape=data.shape, transform=win_transform, invert=True)
             values = data[mask]

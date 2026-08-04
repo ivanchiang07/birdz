@@ -198,5 +198,39 @@ were used unmodified.
 Built as planned, TDD, 3/3 tests pass. 20,000 points × 4 seasons = 80,000 rows generated.
 
 ### Task 7: Feature engineering pipeline — in progress
-Code and the one automated test (synthetic-raster seasonal-composite arithmetic) written
-and passing while waiting on Tasks 4/5's real data; full pipeline run pending.
+
+**Bug on first real run**: `compute_landcover_pct` crashed with `ValueError: width and
+height must be > 0` inside `geometry_mask`. Root cause: the pre-read check
+(`window.width <= 0 or window.height <= 0`) validates the *nominal* pixel window computed
+from coordinate math, but doesn't guarantee that window actually overlaps the raster's
+real extent. For a point whose 1km buffer falls partly or fully outside the raster (the 27
+Alaska presence records against LCMAP's CONUS-only coverage, found while verifying the
+GBIF fetch — see Task 4), a non-boundless `read()` silently truncates to the actual
+overlapping region, which can be zero-sized, and `geometry_mask` then fails on that empty
+shape. Fixed by reading with `boundless=True, fill_value=nodata` — guarantees the returned
+array always matches the nominal window shape, with the out-of-bounds portion correctly
+treated as nodata (excluded from the percentage calculation) rather than crashing or
+silently truncating. Existing synthetic-raster test still passes unaffected (it exercises
+`build_seasonal_composites`, not this function).
+
+**Second bug, more serious — silent nodata corruption in the seasonal composite itself**:
+the re-run's warnings included `RuntimeWarning: overflow encountered in reduce` during
+`build_seasonal_composites`. Investigated rather than ignored: WorldClim's nodata sentinel
+is -3.4e38 (float32's near-minimum). `np.mean(arrays, axis=0)` sums the 3 months first,
+then divides — summing 2-3 such sentinels overflows float32's range, producing `-inf`
+rather than a value that still equals the declared nodata (-3.4e38). Confirmed by
+inspecting the resulting raster directly: 0 pixels exactly matched the declared nodata
+value, but 24,792,188 were `-inf` — the same count as WorldClim's actual nodata pixels.
+Since `sample_points()` identifies missing data via `value == nodata`, this would have
+**silently** treated every nodata pixel as valid data with value `-inf` — no crash, no
+warning downstream, just wrong (and wildly out-of-range) climate features for any point
+near a nodata region. Fixed by masking out nodata before summing (average over only the
+valid months per pixel, and explicitly write back the nodata sentinel where zero months
+were valid) rather than including sentinels in the arithmetic. Added a dedicated
+regression test (`test_seasonal_composite_handles_nodata_without_overflow`) covering
+always-valid, always-nodata, and partially-nodata pixels — the previous test only covered
+the all-valid case and would not have caught this. Both tests pass with the fix.
+
+Caught the stale pre-fix composite files (written by a background run that was mid-flight
+when this fix landed) by checking the actual raster contents rather than assuming a
+completed background task meant correct output — killed that run and re-generated.
