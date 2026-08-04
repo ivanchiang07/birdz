@@ -234,3 +234,16 @@ the all-valid case and would not have caught this. Both tests pass with the fix.
 Caught the stale pre-fix composite files (written by a background run that was mid-flight
 when this fix landed) by checking the actual raster contents rather than assuming a
 completed background task meant correct output — killed that run and re-generated.
+
+**Final run — verified clean**: re-ran with both fixes (redirecting to a log file with an
+explicit `EXIT_CODE:` echo this time, after the earlier pipe-through-`grep` run gave a
+misleading exit code). `EXIT_CODE: 0`. All three feature tables pass verification: zero
+NaN in `FEATURE_COLS`, seasons restricted to the valid set, no `-inf` artifacts anywhere in
+the value ranges (confirming the nodata fix held at full scale, not just in the synthetic
+test). Row counts: presence 28,104 (256 dropped, 0.9%), target-group background 16,500
+(1,451 dropped, 8.1%), naive background 43,396 (36,604 dropped, 45.75%) — the naive
+background's much higher drop rate is expected, not a bug: those points are uniform-random
+within the CONUS *bounding rectangle*, ~44% of which isn't actual CONUS land (ocean/Canada/
+Mexico), matching the same ratio already confirmed when verifying the land-cover raster in
+Task 5. Value ranges all physically plausible (temps in a reasonable Celsius range for US
+seasons, precip 0-472mm, land-cover percentages bounded in [0,1]).
