@@ -3,7 +3,7 @@
 Predicts American Robin (*Turdus migratorius*) presence across the continental US from
 seasonal climate and land-cover variables, and quantifies how citizen-science sampling
 bias affects the result — the naive-background model's feature importance is dominated
-by proximity to urban areas (37.5%), which collapses to 9.9% once background points are
+by proximity to urban areas (43.7%), which collapses to 11.0% once background points are
 drawn from the same birder-effort surface as the presence data (target-group background).
 See `docs/failure_analysis.md` for the full result.
 
@@ -52,12 +52,15 @@ implementation started, and were substituted with documented, working alternativ
 - **Occurrence data**: GBIF's async bulk-download API (originally planned) hit both
   volume problems (20M+ matching Robin records, 889M+ Aves records — far more than the
   ~30K/20K actually needed) and an auth error in testing. Switched to GBIF's synchronous
-  search API with year-stratified pagination, which needs no account and pulls only the
-  records actually used.
+  search API with (year, month)-stratified pagination (year-only stratification was tried
+  first and still collapsed to ~99% January — GBIF's search results come back in roughly
+  chronological order within a year), which needs no account and pulls only the records
+  actually used.
 
-Full details, including three real bugs found and fixed during implementation (a boundless
-raster-read crash, a silent nodata-overflow corruption, and a deprecated Plotly map
-component), are in `docs/project_log.md`.
+Full details, including four real bugs found and fixed during implementation (a boundless
+raster-read crash, a silent nodata-overflow corruption, a GBIF fetch that initially
+collapsed to ~99% January data, and a deprecated Plotly map component), are in
+`docs/project_log.md`.
 
 ## Repository structure
 
