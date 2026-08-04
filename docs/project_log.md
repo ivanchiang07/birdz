@@ -418,6 +418,45 @@ fetch since it's static display/reference data, not a modeling input.
 Noted here so it isn't lost: Streamlit's `st.plotly_chart(..., on_select=...)` click-event
 API is the natural mechanism when this gets picked up.
 
+### Post-completion: model toggle + occurrence overlay surfaced a real data bug
+
+User requested two more app features: a naive-vs-target-group model toggle, and an overlay
+of actual occurrence points. Implementing the toggle was mechanical (regenerate the
+prediction grid for both model bundles, add a `model` column, add a sidebar radio).
+Implementing the occurrence overlay **surfaced a serious pre-existing bug** that neither
+the metrics nor the earlier verification steps had caught.
+
+**The bug**: checking the occurrence-point legend count against expectations, then
+checking directly — `feature_table_presence.csv`'s `season` column is **100% "winter"**
+across all 28,104 rows. Traced to the raw fetch: 28,166 of 28,360 fetched presence records
+(and, worse, all 17,951 target-group background records) have event dates in January, with
+the rest of the year essentially unrepresented. Year-only stratification (Task 4's
+original fix for the "20M+ records, only need 30K" volume problem) turned out to be
+insufficient on its own — GBIF's search API appears to return results in roughly
+chronological order within a year, so paginating from offset 0 with a per-year cap
+captured almost exclusively the first few weeks of each year, not a spread across it.
+
+**Why this matters more than a cosmetic issue**: the whole point of the season toggle is
+letting the model learn season-specific habitat association from real seasonal presence
+data. With training data collapsed to essentially one season, the model could only have
+been extrapolating its winter-learned climate-response function to other seasons' climate
+*values*, not learning genuine seasonal differences in habitat preference — a materially
+weaker claim than what the write-up and failure analysis currently assert.
+
+**Fix**: stratify by (year, month) instead of year alone — 132 strata instead of 11,
+verified the `month` search parameter filters correctly before rewriting. Re-fetching now;
+the entire downstream pipeline (features, models, prediction grid, bias analysis, headline
+figure, and all four written deliverables) needs to be regenerated and re-verified against
+the corrected data, since the previously-reported numbers (0.993 vs 0.913 AUC, 37.5% vs
+9.9% pct_urban importance, etc.) were computed on data that barely varied by season. The
+core bias-comparison *methodology* isn't affected by this bug — it doesn't depend on
+seasonal spread — but the exact numbers may shift and need re-verification rather than
+being assumed to carry over.
+
+**Caught by**: implementing a feature that visualizes the raw data on the map, not by any
+automated check — a concrete case for why the user's occurrence-point request was a good
+idea independent of its own stated purpose.
+
 **Final state**: all 19 automated tests pass (`pytest`). All 13 plan tasks complete. The
 task-tracking system was reset partway through (likely a context-compaction side effect on
 this long session) but the actual project state — files, git history, this log — was

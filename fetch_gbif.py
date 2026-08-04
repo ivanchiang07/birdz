@@ -36,30 +36,41 @@ def _search_with_retry(max_attempts: int = 6, **kwargs) -> dict:
 
 def fetch_occurrences_stratified(taxon_key: int, target_count: int, page_size: int = 300) -> pd.DataFrame:
     """Fetch up to `target_count` occurrence records for `taxon_key`, spread evenly
-    across each year in [START_YEAR, END_YEAR] to avoid the ordering bias of taking
-    GBIF's default-sorted first N results from a much larger matching set.
+    across each (year, month) pair in [START_YEAR, END_YEAR] to avoid the ordering bias
+    of taking GBIF's default-sorted first N results from a much larger matching set.
+
+    Year-only stratification was tried first and found insufficient: GBIF's search API
+    appears to return results in roughly chronological order within a year, so paginating
+    from offset 0 with a per-year cap captured almost exclusively January (28,166 of
+    28,360 fetched presence records, checked during implementation) rather than a spread
+    across the year. Stratifying by month too fixes this at the root rather than papering
+    over it with a differently-shaped sample.
     """
     years = list(range(START_YEAR, END_YEAR + 1))
-    per_year = max(1, target_count // len(years))
+    months = list(range(1, 13))
+    per_stratum = max(1, target_count // (len(years) * len(months)))
     records = []
     for year in years:
-        offset = 0
         year_records = 0
-        while year_records < per_year:
-            limit = min(page_size, per_year - year_records)
-            result = _search_with_retry(
-                taxonKey=taxon_key, country=COUNTRY, hasCoordinate=True,
-                occurrenceStatus="PRESENT", basisOfRecord="HUMAN_OBSERVATION",
-                year=year, limit=limit, offset=offset,
-            )
-            batch = result["results"]
-            if not batch:
-                break
-            records.extend(batch)
-            year_records += len(batch)
-            offset += len(batch)
-            if result.get("endOfRecords"):
-                break
+        for month in months:
+            offset = 0
+            month_records = 0
+            while month_records < per_stratum:
+                limit = min(page_size, per_stratum - month_records)
+                result = _search_with_retry(
+                    taxonKey=taxon_key, country=COUNTRY, hasCoordinate=True,
+                    occurrenceStatus="PRESENT", basisOfRecord="HUMAN_OBSERVATION",
+                    year=year, month=month, limit=limit, offset=offset,
+                )
+                batch = result["results"]
+                if not batch:
+                    break
+                records.extend(batch)
+                month_records += len(batch)
+                offset += len(batch)
+                if result.get("endOfRecords"):
+                    break
+            year_records += month_records
         print(f"  year {year}: {year_records} records")
 
     df = pd.DataFrame([
