@@ -457,6 +457,26 @@ being assumed to carry over.
 automated check — a concrete case for why the user's occurrence-point request was a good
 idea independent of its own stated purpose.
 
+**Downstream re-run, in progress**:
+- Re-fetched presence (26,858 rows) and target-group background (17,869 rows) with the
+  (year, month)-stratified fetch — verified evenly spread across all 12 months
+  (~2200-2300/month presence, ~1460-1530/month background).
+- Rebuilt feature tables: presence 26,638 rows now genuinely balanced across all 4 seasons
+  (6558-6755 each), target-group background 16,865 rows likewise balanced (4152-4246
+  each) — confirms the fix actually reached the training data, not just the raw fetch.
+- Retrained all 4 models. **The bias gap widened with correct data, it didn't shrink**:
+  Model A (naive) 0.987 ROC-AUC / 0.984 PR-AUC, Model B (target-group) 0.821 / 0.849 — a
+  0.166 AUC gap, versus 0.080 on the previous January-only data. Reasonable explanation:
+  the earlier near-single-season data gave the naive model less varied "real" signal to
+  separate from background across the board, whereas properly seasonal data gives the
+  urban-proximity shortcut even more room to dominate Model A while Model B is stuck doing
+  the harder, more honest job across genuinely diverse conditions. LogReg (0.668) and MLP
+  (0.722) both also dropped somewhat — plausibly the same effect: a harder, more realistic
+  problem across all four seasons rather than one collapsed one.
+- Prediction grid, bias analysis (feature importance + map correlation), the headline
+  figure, and the written deliverables (model+method, failure analysis, write-up) all
+  still need regenerating/rewriting against these corrected numbers — in progress.
+
 **Final state**: all 19 automated tests pass (`pytest`). All 13 plan tasks complete. The
 task-tracking system was reset partway through (likely a context-compaction side effect on
 this long session) but the actual project state — files, git history, this log — was
