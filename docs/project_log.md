@@ -247,3 +247,35 @@ within the CONUS *bounding rectangle*, ~44% of which isn't actual CONUS land (oc
 Mexico), matching the same ratio already confirmed when verifying the land-cover raster in
 Task 5. Value ranges all physically plausible (temps in a reasonable Celsius range for US
 seasons, precip 0-472mm, land-cover percentages bounded in [0,1]).
+
+### Task 8: Model training — done, and the headline result
+
+Ran cleanly on the first real attempt (no bugs) — `train_model.py` was pre-written while
+Task 7 ran, per the plan's own note about working ahead during I/O-bound steps.
+
+**Results:**
+
+| Model | ROC-AUC | PR-AUC |
+|---|---|---|
+| Model A — RF, naive background | 0.993 | 0.988 |
+| Model B — RF, target-group background | 0.913 | 0.940 |
+| Logistic Regression, target-group background | 0.731 | 0.773 |
+| MLP, target-group background | 0.798 | 0.842 |
+
+**This is the headline finding, not just a metrics table.** Model A's near-perfect
+separability (0.993 AUC) is the textbook signature of sampling bias inflating apparent
+performance: naive random background is trivially easy to distinguish from real
+observations using human-accessibility cues (proximity to roads/cities/parks) rather than
+genuine habitat preference, because citizen-science presence points cluster wherever
+birders go and random points don't. Target-group background removes that shortcut — both
+classes now share similar accessibility bias — so Model B's lower AUC (0.913) reflects a
+harder, more honest task: separating robin-specific habitat signal from general birder
+effort, rather than separating "populated" from "random." The drop from 0.993 to 0.913 is
+itself a *quantified* measure of how much of the naive model's apparent skill was an
+artifact of where birders go rather than where robins are — exactly the brief's "most
+important lesson," expressed as a number rather than an assertion. Feature-importance and
+predicted-map comparison (Task 10) will show *which* variables account for the gap.
+
+Also gives real evidence for the Random-Forest-not-neural-net justification: RF clearly
+outperforms both Logistic Regression (0.731) and MLP (0.798) on this feature set, backing
+the model+method doc's justification with numbers rather than citation alone.
