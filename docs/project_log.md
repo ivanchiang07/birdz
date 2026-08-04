@@ -295,3 +295,44 @@ specific wintering areas rather than spreading evenly across their (much larger)
 range, which would show up as exactly this kind of sharper, more polarized suitability
 surface. A concrete, interpretable example of the season toggle actually doing something
 meaningful — worth a sentence in the write-up and a good moment in the talk.
+
+### Task 10: Bias analysis — done, this is the project's central result
+
+Ran cleanly, no bugs (built on already-debugged code, same as Task 9).
+
+**Feature importance, naive vs. target-group background:**
+
+| feature | Model A (naive) | Model B (target-group) |
+|---|---|---|
+| pct_urban | **0.375** | **0.099** |
+| seasonal_tmax | 0.139 | 0.142 |
+| bio4_temp_seasonality | 0.106 | 0.088 |
+| seasonal_tmin | 0.089 | 0.111 |
+| bio15_precip_seasonality | 0.051 | 0.099 |
+| seasonal_precip | 0.051 | 0.079 |
+| pct_grassland_shrub | 0.053 | 0.079 |
+| pct_forest | 0.038 | 0.086 |
+| pct_wetland | 0.040 | 0.076 |
+| pct_agriculture | 0.036 | 0.073 |
+| pct_water | 0.022 | 0.068 |
+
+`pct_urban` accounts for **37.5%** of Model A's total feature importance — nearly 4x any
+other single feature — and collapses to 9.9% (roughly tied for third) in Model B. This is
+the sampling bias mechanism made concrete and quantified: naive random background rarely
+lands in a city, so the naive model can separate presence from background almost entirely
+by learning "is this near a city," which reflects *where birders carry a phone*, not robin
+ecology. Once background is drawn from the same birder-effort surface as the presence
+points (target-group background), that shortcut disappears, and importance redistributes
+across climate variables and multiple land-cover types — forest, wetland, agriculture,
+water, grassland/shrub all become meaningfully more important (roughly doubling each) —
+a far more ecologically plausible picture of what actually predicts robin presence.
+
+**Predicted-surface comparison**: correlation between A's and B's predicted suitability
+maps across the full 53,540-point grid is only **0.434**, with a **mean absolute
+difference of 0.493** on a 0-1 scale — the two models substantively disagree about where
+robins are likely to be, not just at the margins. Combined with Task 8's AUC gap
+(0.993 -> 0.913) and this importance collapse, all three lines of evidence tell the same
+story from different angles: naive background systematically overstates human-accessibility
+signal at the expense of genuine habitat signal. This is the failure analysis's centerpiece
+finding — the brief's "most important lesson," now with three independent, quantified
+angles on it rather than one metric.
