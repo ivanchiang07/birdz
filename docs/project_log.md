@@ -473,9 +473,32 @@ idea independent of its own stated purpose.
   the harder, more honest job across genuinely diverse conditions. LogReg (0.668) and MLP
   (0.722) both also dropped somewhat — plausibly the same effect: a harder, more realistic
   problem across all four seasons rather than one collapsed one.
-- Prediction grid, bias analysis (feature importance + map correlation), the headline
-  figure, and the written deliverables (model+method, failure analysis, write-up) all
-  still need regenerating/rewriting against these corrected numbers — in progress.
+- Rebuilt prediction grid (both models, 107,080 rows) and bias analysis: `pct_urban`
+  importance in Model A is now **43.7%** (up from 37.5% on the buggy data — the effect
+  got *stronger* with correct data, not weaker), collapsing to 11.0% in Model B; map
+  correlation dropped to **0.244** (from 0.434); Model A's mean predicted suitability
+  across the whole grid is only ~0.13 versus Model B's ~0.57.
+- Regenerated the headline figure and rewrote all four written deliverables
+  (model+method, failure analysis, write-up, talk outline) plus README with the corrected
+  numbers. Caught and fixed a carried-forward error in the process: the write-up's
+  seasonal-pattern claim ("winter is more polarized/concentrated") was checked against
+  the new prediction grid rather than assumed to still hold, and turned out to be
+  backwards — with corrected data, winter now shows the *highest mean but lowest
+  variability* (broadly, evenly suitable), and summer the *lowest mean but highest
+  variability* (sharply polarized) — the opposite emphasis. A good reminder that a
+  correct-sounding narrative claim from earlier in a project needs the same
+  re-verification as a number when the underlying data changes.
+- Re-verified the app live (fresh Streamlit process + fresh browser tab) against the
+  corrected pipeline: sidebar feature-importance table now shows `bio4_temp_seasonality`
+  and `pct_urban` at the top for Model B, matching the updated docs; occurrence-point
+  legend for Winter reads "Actual occurrences (6558)", matching the verified season-filtered
+  count exactly (previously would have shown ~28,104, the old all-seasons-collapsed-to-
+  winter total). Tested the model toggle by switching to Naive background live: title and
+  feature-importance panel both updated correctly (`pct_urban` jumps to the top), and the
+  resulting map is strikingly illustrative on its own — overwhelmingly dark/low-suitability
+  except for bright localized spikes that visibly co-locate with the dense red
+  occurrence-point clusters (i.e. cities/accessible areas), a clean visual of the
+  urban-accessibility-shortcut story that the numbers alone don't fully convey.
 
 **Final state**: all 19 automated tests pass (`pytest`). All 13 plan tasks complete. The
 task-tracking system was reset partway through (likely a context-compaction side effect on
