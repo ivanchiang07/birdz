@@ -71,7 +71,25 @@ Originally built against NLCD's Anderson Level II codes (16 classes) as planned.
 once Task 5 discovered NLCD wasn't actually accessible — see below.
 
 ### Task 4: GBIF download — in progress
-GBIF credentials confirmed set. Proceeding.
+GBIF credentials confirmed set.
+
+**Bug caught before it could corrupt results**: `pygbif`'s actual `name_backbone()`
+signature uses `scientificName`/`taxonRank`, not the `name`/`rank` the plan's code
+assumed — first symptom was a `TypeError` from `requests`, easy to spot. Less obvious:
+even after fixing the parameter names, hardcoding `taxonRank="species"` (copied from the
+focal-species use case) silently broke the *target-group background* resolution — GBIF's
+fuzzy matcher, forced to find a "species" named "Aves" (a class, not a species), returned
+a garbage placeholder taxon ("Aved sp. -18", key 12213773, matchType `HIGHERRANK`) instead
+of failing loudly. Caught only by manually inspecting the full response and comparing
+forced-rank vs. auto-detected-rank output side by side. Had this shipped, the entire
+target-group background download — the mechanism this whole project uses to quantify
+sampling bias — would have queried the wrong taxon, likely returning near-zero or
+irrelevant records. Fixed by dropping the hardcoded rank (auto-detection resolves both the
+species and the class correctly) and added a defensive check that also rejects
+`matchType == "HIGHERRANK"`, not just `"NONE"`, so a similar mismatch fails loudly instead
+of silently in the future.
+Response shape was also nested differently than assumed (`result["usage"]["key"]` /
+`result["diagnostics"]["matchType"]`, not flat `usageKey`/`matchType`).
 
 ### Task 5: WorldClim + land-cover download — significant deviation from plan
 
