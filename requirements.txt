@@ -1,0 +1,16 @@
+pandas
+numpy
+scikit-learn
+geopandas
+rasterio
+shapely
+pygbif
+requests
+pystac-client
+planetary-computer
+rioxarray
+streamlit
+plotly
+joblib
+tabulate
+pytest
