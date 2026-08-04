@@ -457,7 +457,7 @@ being assumed to carry over.
 automated check — a concrete case for why the user's occurrence-point request was a good
 idea independent of its own stated purpose.
 
-**Downstream re-run, in progress**:
+**Downstream re-run, complete**:
 - Re-fetched presence (26,858 rows) and target-group background (17,869 rows) with the
   (year, month)-stratified fetch — verified evenly spread across all 12 months
   (~2200-2300/month presence, ~1460-1530/month background).

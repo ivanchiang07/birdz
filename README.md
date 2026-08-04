@@ -28,7 +28,7 @@ Running decision log (what changed during implementation and why): [`docs/projec
 Run in order (each script reads the previous stage's output from `data/`):
 
 ```bash
-python fetch_gbif.py            # GBIF presence + target-group background (year-stratified search)
+python fetch_gbif.py            # GBIF presence + target-group background (year+month-stratified search)
 python fetch_environmental.py   # WorldClim monthly/bioclim + LCMAP land cover (via Planetary Computer)
 python generate_background.py   # naive random background points
 python build_features.py        # seasonal composites, land-cover buffers, feature tables
