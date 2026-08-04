@@ -279,3 +279,19 @@ predicted-map comparison (Task 10) will show *which* variables account for the g
 Also gives real evidence for the Random-Forest-not-neural-net justification: RF clearly
 outperforms both Logistic Regression (0.731) and MLP (0.798) on this feature set, backing
 the model+method doc's justification with numbers rather than citation alone.
+
+### Task 9: Prediction grid — done, first real run clean
+
+`build_prediction_grid.py` ran without needing fixes (built on top of the already-debugged
+`attach_features`/`build_features` code, so the earlier boundless-read and nodata fixes
+carried over for free). 53,540 rows across 4 seasons (13,385 each — consistent point
+counts per season, a good sign of no season-specific data gaps). All predicted_suitability
+values in [0,1] as expected.
+
+**Worth noting for the write-up**: winter has both the widest spread (min 0.007, max
+0.995) and the highest mean predicted suitability (0.618) of any season, versus ~0.52-0.55
+for spring/summer/fall. Plausible ecological read: Robins are known to concentrate in
+specific wintering areas rather than spreading evenly across their (much larger) breeding
+range, which would show up as exactly this kind of sharper, more polarized suitability
+surface. A concrete, interpretable example of the season toggle actually doing something
+meaningful — worth a sentence in the write-up and a good moment in the talk.
