@@ -336,3 +336,37 @@ story from different angles: naive background systematically overstates human-ac
 signal at the expense of genuine habitat signal. This is the failure analysis's centerpiece
 finding — the brief's "most important lesson," now with three independent, quantified
 angles on it rather than one metric.
+
+### Task 11: Streamlit app — done, one bug found via visual verification
+
+Per the plan's own scope note, this task has no automated tests — verified by actually
+running the app and looking at it (`preview_start` / browser tools), not by assumption.
+Good thing: the app rendered dropdowns, title, and the feature-importance table correctly
+on first load, but the **map itself was blank** — only the color legend showed, no base
+map, no data.
+
+**Root cause**: `px.density_mapbox` (used in the original code) is Plotly's older
+Mapbox-GL-based map trace, deprecated in recent Plotly versions in favor of
+`px.density_map` (MapLibre-based). With plotly 6.9.0 installed, `density_mapbox` produced
+no console errors and no failed network requests — it just silently rendered nothing.
+Fixed by switching to `px.density_map` (`map_style` param instead of `mapbox_style`,
+otherwise identical call signature).
+
+**Second issue, environmental not code**: `preview_start`'s managed server showed as
+running but never actually bound to port 8501 (curl connection-refused, near-zero CPU
+time) — looked stuck at startup. Running `streamlit run app.py` directly worked
+immediately. Likely something about how the preview wrapper's disclaimer/helper process
+interacts with Streamlit's startup in this environment; not investigated further since
+running it directly was a reliable workaround. Separately, an old browser tab held a stale
+WebSocket connection across two process restarts, which produced confusing "mapbox
+deprecated" warnings that turned out to be a cached/stale page, not the actual fix failing
+to apply — resolved by opening a genuinely fresh tab against a freshly-started process
+rather than reusing either.
+
+**Verified working**: species dropdown shows "American Robin" (single entry, confirming
+the config-driven extension point), season dropdown has all 4 seasons, and — checked by
+actually switching Winter to Summer, not assumed — the title *and* the rendered map both
+update: Summer shows visibly more green/teal spread through the western mountain region
+compared to Winter's more uniform high-suitability yellow across most of CONUS, a
+plausible breeding-vs-wintering-ground climate difference. Feature-importance panel
+populates with the same top-5 features from Task 10's output.

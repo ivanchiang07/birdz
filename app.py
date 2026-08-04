@@ -15,10 +15,10 @@ selected_season = st.sidebar.selectbox("Season", [s.capitalize() for s in SEASON
 grid = pd.read_csv(f"{PROCESSED_DIR}/prediction_grid.csv")
 subset = grid[grid["season"] == selected_season.lower()]
 
-fig = px.density_mapbox(
+fig = px.density_map(
     subset, lat="lat", lon="lon", z="predicted_suitability",
     radius=8, center=dict(lat=39, lon=-98), zoom=2.8,
-    mapbox_style="carto-positron", color_continuous_scale="Viridis",
+    map_style="carto-positron", color_continuous_scale="Viridis",
     range_color=(0, 1),
     title=f"{selected_species_label} — predicted suitability ({selected_season})",
 )
