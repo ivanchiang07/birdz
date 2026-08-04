@@ -1,7 +1,13 @@
-"""GBIF occurrence + target-group background download."""
-import os
+"""GBIF occurrence + target-group background fetch.
+
+Uses the synchronous search API with year-stratified pagination, not the async
+download API. Robin alone has 20M+ US records and Aves has 889M+ over the configured
+date range (checked during implementation) — since the pipeline only needs
+MAX_PRESENCE_POINTS / BACKGROUND_CAP of them, downloading the full matching set and
+subsampling locally would mean pulling millions of rows to keep tens of thousands. No
+GBIF credentials are needed for this (only the download/export API requires login).
+"""
 import time
-import zipfile
 
 import pandas as pd
 from pygbif import species as gbif_species
@@ -18,86 +24,84 @@ def resolve_taxon_key(scientific_name: str) -> int:
     return int(result["usage"]["key"])
 
 
-def submit_download(predicates: list, user: str, pwd: str, email: str) -> str:
-    download_key = occ.download(predicates, user=user, pwd=pwd, email=email)
-    if isinstance(download_key, (list, tuple)):
-        download_key = download_key[0]
-    return download_key
+def _search_with_retry(max_attempts: int = 6, **kwargs) -> dict:
+    for attempt in range(max_attempts):
+        try:
+            return occ.search(**kwargs)
+        except Exception:
+            if attempt == max_attempts - 1:
+                raise
+            time.sleep(min(2 ** attempt, 30))
 
 
-def wait_for_download(download_key: str, poll_seconds: int = 30, timeout_seconds: int = 3600) -> None:
-    waited = 0
-    while waited < timeout_seconds:
-        meta = occ.download_meta(download_key)
-        status = meta["status"]
-        if status == "SUCCEEDED":
-            return
-        if status in ("KILLED", "FAILED", "CANCELLED"):
-            raise RuntimeError(f"GBIF download {download_key} ended with status {status}")
-        time.sleep(poll_seconds)
-        waited += poll_seconds
-    raise TimeoutError(f"GBIF download {download_key} did not finish within {timeout_seconds}s")
-
-
-def fetch_and_extract(download_key: str, out_csv_path: str) -> str:
-    zip_dir = os.path.dirname(out_csv_path) or "."
-    os.makedirs(zip_dir, exist_ok=True)
-    result = occ.download_get(download_key, path=zip_dir)
-    with zipfile.ZipFile(result["path"]) as zf:
-        with zf.open("occurrence.txt") as src:
-            df = pd.read_csv(
-                src, sep="\t", low_memory=False,
-                usecols=["decimalLatitude", "decimalLongitude", "eventDate", "coordinateUncertaintyInMeters"],
+def fetch_occurrences_stratified(taxon_key: int, target_count: int, page_size: int = 300) -> pd.DataFrame:
+    """Fetch up to `target_count` occurrence records for `taxon_key`, spread evenly
+    across each year in [START_YEAR, END_YEAR] to avoid the ordering bias of taking
+    GBIF's default-sorted first N results from a much larger matching set.
+    """
+    years = list(range(START_YEAR, END_YEAR + 1))
+    per_year = max(1, target_count // len(years))
+    records = []
+    for year in years:
+        offset = 0
+        year_records = 0
+        while year_records < per_year:
+            limit = min(page_size, per_year - year_records)
+            result = _search_with_retry(
+                taxonKey=taxon_key, country=COUNTRY, hasCoordinate=True,
+                occurrenceStatus="PRESENT", basisOfRecord="HUMAN_OBSERVATION",
+                year=year, limit=limit, offset=offset,
             )
-    df = df.rename(columns={"decimalLatitude": "lat", "decimalLongitude": "lon", "eventDate": "date"})
+            batch = result["results"]
+            if not batch:
+                break
+            records.extend(batch)
+            year_records += len(batch)
+            offset += len(batch)
+            if result.get("endOfRecords"):
+                break
+        print(f"  year {year}: {year_records} records")
+
+    df = pd.DataFrame([
+        {
+            "lat": r.get("decimalLatitude"),
+            "lon": r.get("decimalLongitude"),
+            "date": r.get("eventDate"),
+            "coordinateUncertaintyInMeters": r.get("coordinateUncertaintyInMeters"),
+        }
+        for r in records
+    ])
     df = df.dropna(subset=["lat", "lon", "date"])
     df = df[
         df["coordinateUncertaintyInMeters"].isna()
         | (df["coordinateUncertaintyInMeters"] <= MAX_COORD_UNCERTAINTY_M)
     ]
-    df = df[["lat", "lon", "date"]].reset_index(drop=True)
+    return df[["lat", "lon", "date"]].reset_index(drop=True)
+
+
+def fetch_presence(scientific_name: str, target_count: int, out_csv_path: str) -> str:
+    taxon_key = resolve_taxon_key(scientific_name)
+    df = fetch_occurrences_stratified(taxon_key, target_count)
     df.to_csv(out_csv_path, index=False)
     return out_csv_path
 
 
-def _base_predicates(taxon_key: int) -> list:
-    return [
-        f"taxonKey = {taxon_key}",
-        f"country = {COUNTRY}",
-        "hasCoordinate = TRUE",
-        "occurrenceStatus = PRESENT",
-        f"year >= {START_YEAR}",
-        f"year <= {END_YEAR}",
-        "basisOfRecord = HUMAN_OBSERVATION",
-    ]
-
-
-def fetch_presence(scientific_name: str, user: str, pwd: str, email: str, out_csv_path: str) -> str:
-    taxon_key = resolve_taxon_key(scientific_name)
-    key = submit_download(_base_predicates(taxon_key), user, pwd, email)
-    print(f"GBIF presence download submitted: {key}")
-    wait_for_download(key)
-    return fetch_and_extract(key, out_csv_path)
-
-
-def fetch_target_group_background(user: str, pwd: str, email: str, out_csv_path: str) -> str:
+def fetch_target_group_background(target_count: int, out_csv_path: str) -> str:
     aves_key = resolve_taxon_key("Aves")
-    key = submit_download(_base_predicates(aves_key), user, pwd, email)
-    print(f"GBIF target-group background download submitted: {key}")
-    wait_for_download(key)
-    return fetch_and_extract(key, out_csv_path)
+    df = fetch_occurrences_stratified(aves_key, target_count)
+    df.to_csv(out_csv_path, index=False)
+    return out_csv_path
 
 
 if __name__ == "__main__":
-    from config import SPECIES, DEFAULT_SPECIES, RAW_DIR
+    from config import SPECIES, DEFAULT_SPECIES, RAW_DIR, MAX_PRESENCE_POINTS, BACKGROUND_CAP
 
-    gbif_user = os.environ["GBIF_USER"]
-    gbif_pwd = os.environ["GBIF_PWD"]
-    gbif_email = os.environ["GBIF_EMAIL"]
     sci_name = SPECIES[DEFAULT_SPECIES]["scientific_name"]
 
-    presence_path = fetch_presence(sci_name, gbif_user, gbif_pwd, gbif_email, f"{RAW_DIR}/gbif_presence.csv")
+    print(f"Fetching ~{MAX_PRESENCE_POINTS} presence records for {sci_name}...")
+    presence_path = fetch_presence(sci_name, MAX_PRESENCE_POINTS, f"{RAW_DIR}/gbif_presence.csv")
     print(f"Presence saved to {presence_path}")
 
-    bg_path = fetch_target_group_background(gbif_user, gbif_pwd, gbif_email, f"{RAW_DIR}/gbif_background_targetgroup.csv")
+    print(f"Fetching ~{BACKGROUND_CAP} target-group (Aves) background records...")
+    bg_path = fetch_target_group_background(BACKGROUND_CAP, f"{RAW_DIR}/gbif_background_targetgroup.csv")
     print(f"Target-group background saved to {bg_path}")

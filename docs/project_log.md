@@ -91,6 +91,30 @@ of silently in the future.
 Response shape was also nested differently than assumed (`result["usage"]["key"]` /
 `result["diagnostics"]["matchType"]`, not flat `usageKey`/`matchType`).
 
+**Second deviation — abandoned the async download API entirely**: querying GBIF's
+synchronous count endpoint (`occ.search(..., limit=0)`) with the actual filter set
+revealed **20,196,079** matching Robin presence records and **889,007,476** matching Aves
+records in the US, 2015-2025 — far beyond the "hundreds of thousands" assumed when the
+spec chose `occ_download` over `occ_search` for volume reasons. Since the pipeline only
+ever needed `MAX_PRESENCE_POINTS` (30,000) and `BACKGROUND_CAP` (20,000) of these, the
+planned approach (download everything via `occ_download`, subsample locally) would have
+meant pulling millions of rows to keep tens of thousands — a poor use of a 3-day budget,
+independent of the `occ_download` 401 error hit in testing (root cause not pursued once
+this was clear). Switched to `occ.search()` with **year-stratified pagination**: loop over
+each year 2015-2025, pull an even share of the target count per year, rather than taking
+GBIF's default-sorted first N results from the full set (which could otherwise cluster on
+whatever GBIF's internal sort order happens to correlate with — e.g. a single bulk import
+— rather than being temporally representative). Bonus: `occ.search()` needs no GBIF
+credentials at all (only the export/download endpoint does), so the account setup, while
+still worth having, is no longer actually load-bearing for this step.
+
+**GBIF API flakiness encountered during testing**: intermittent 503 "Backend fetch
+failed" errors, inconsistent across otherwise-identical requests (including on the plain
+count query with no filters at all) — genuine transient server-side issues, not a bug in
+the request construction. `fetch_gbif.py` wraps every search call in retry-with-
+exponential-backoff (up to 6 attempts) to ride this out rather than fail the whole fetch
+on one bad request.
+
 ### Task 5: WorldClim + land-cover download — significant deviation from plan
 
 **WorldClim**: worked exactly as planned. The direct-download URL pattern
