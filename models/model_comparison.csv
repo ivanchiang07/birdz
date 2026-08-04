@@ -1,5 +1,5 @@
 model,roc_auc,pr_auc
-"Model A (RF, naive background)",0.992543885568617,0.987779293780098
-"Model B (RF, target-group background)",0.9131157240434948,0.939695930590909
-Logistic Regression (target-group background),0.7312359496045673,0.772564781796123
-MLP (target-group background),0.7982372919732822,0.8416348702075239
+"Model A (RF, naive background)",0.9867552697875892,0.9836250453816205
+"Model B (RF, target-group background)",0.8206156145027328,0.8494826559129885
+Logistic Regression (target-group background),0.6678918393638227,0.7226915619217888
+MLP (target-group background),0.7219508457464283,0.7636289276871323
