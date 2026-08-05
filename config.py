@@ -10,7 +10,6 @@ SPECIES = {
         "common_name": "Dark-eyed Junco",
     },
 }
-DEFAULT_SPECIES = "american_robin"
 
 COUNTRY = "US"
 START_YEAR = 2015

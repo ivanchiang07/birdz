@@ -158,8 +158,8 @@ unchanged — it's a birder-effort surface independent of which species is being
 | bio4_temp_seasonality | 0.152 |
 | bio15_precip_seasonality | 0.123 |
 | pct_agriculture | 0.072 |
-| pct_forest | 0.063 |
 | pct_grassland_shrub | 0.066 |
+| pct_forest | 0.063 |
 | seasonal_tmin | 0.060 |
 | seasonal_tmax | 0.059 |
 | seasonal_precip | 0.054 |
