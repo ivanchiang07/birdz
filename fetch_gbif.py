@@ -105,14 +105,26 @@ def fetch_target_group_background(target_count: int, out_csv_path: str) -> str:
 
 
 if __name__ == "__main__":
-    from config import SPECIES, DEFAULT_SPECIES, RAW_DIR, MAX_PRESENCE_POINTS, BACKGROUND_CAP
+    import os
 
-    sci_name = SPECIES[DEFAULT_SPECIES]["scientific_name"]
+    from config import SPECIES, RAW_DIR, MAX_PRESENCE_POINTS, BACKGROUND_CAP
 
-    print(f"Fetching ~{MAX_PRESENCE_POINTS} presence records for {sci_name}...")
-    presence_path = fetch_presence(sci_name, MAX_PRESENCE_POINTS, f"{RAW_DIR}/gbif_presence.csv")
-    print(f"Presence saved to {presence_path}")
+    # Target-group background is Aves-wide, not species-specific -- one shared fetch
+    # covers every species in SPECIES, so it's fetched once and skipped if already present.
+    bg_out_path = f"{RAW_DIR}/gbif_background_targetgroup.csv"
+    if os.path.exists(bg_out_path):
+        print(f"Target-group background already present at {bg_out_path}, skipping")
+    else:
+        print(f"Fetching ~{BACKGROUND_CAP} target-group (Aves) background records...")
+        bg_path = fetch_target_group_background(BACKGROUND_CAP, bg_out_path)
+        print(f"Target-group background saved to {bg_path}")
 
-    print(f"Fetching ~{BACKGROUND_CAP} target-group (Aves) background records...")
-    bg_path = fetch_target_group_background(BACKGROUND_CAP, f"{RAW_DIR}/gbif_background_targetgroup.csv")
-    print(f"Target-group background saved to {bg_path}")
+    for species_key, info in SPECIES.items():
+        out_path = f"{RAW_DIR}/gbif_presence_{species_key}.csv"
+        if os.path.exists(out_path):
+            print(f"Presence for {info['common_name']} already present at {out_path}, skipping")
+            continue
+        sci_name = info["scientific_name"]
+        print(f"Fetching ~{MAX_PRESENCE_POINTS} presence records for {info['common_name']} ({sci_name})...")
+        presence_path = fetch_presence(sci_name, MAX_PRESENCE_POINTS, out_path)
+        print(f"Presence saved to {presence_path}")

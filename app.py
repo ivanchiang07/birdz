@@ -26,6 +26,7 @@ st.title("Where Do the Birds Go?")
 
 species_options = {v["common_name"]: k for k, v in SPECIES.items()}
 selected_species_label = st.sidebar.selectbox("Species", list(species_options.keys()))
+selected_species_key = species_options[selected_species_label]
 selected_season = st.sidebar.selectbox("Season", [s.capitalize() for s in SEASONS])
 selected_model_label = st.sidebar.radio("Background model", list(MODEL_LABELS.values()))
 selected_model_key = next(k for k, v in MODEL_LABELS.items() if v == selected_model_label)
@@ -35,7 +36,11 @@ show_background = st.sidebar.checkbox(
 )
 
 grid = pd.read_csv(f"{PROCESSED_DIR}/prediction_grid.csv")
-subset = grid[(grid["season"] == selected_season.lower()) & (grid["model"] == selected_model_key)]
+subset = grid[
+    (grid["species"] == selected_species_key)
+    & (grid["season"] == selected_season.lower())
+    & (grid["model"] == selected_model_key)
+]
 
 with open(f"{RAW_DIR}/geo/us_states.geojson") as f:
     us_states = json.load(f)
@@ -70,7 +75,7 @@ if show_background:
     ))
 
 if show_occurrences:
-    presence = pd.read_csv(f"{PROCESSED_DIR}/feature_table_presence.csv")
+    presence = pd.read_csv(f"{PROCESSED_DIR}/feature_table_presence_{selected_species_key}.csv")
     presence_subset = presence[presence["season"] == selected_season.lower()]
     fig.add_trace(go.Scattermap(
         lat=presence_subset["lat"], lon=presence_subset["lon"],
@@ -98,7 +103,7 @@ st.plotly_chart(fig, use_container_width=True)
 
 st.sidebar.markdown("---")
 st.sidebar.subheader("Top environmental drivers")
-importance_df = pd.read_csv(f"{OUTPUTS_DIR}/feature_importance_comparison.csv")
+importance_df = pd.read_csv(f"{OUTPUTS_DIR}/feature_importance_comparison_{selected_species_key}.csv")
 importance_col = MODEL_IMPORTANCE_COLS[selected_model_key]
 st.sidebar.dataframe(
     importance_df[["feature", importance_col]]
@@ -109,7 +114,7 @@ st.sidebar.dataframe(
 
 st.sidebar.markdown("---")
 st.sidebar.subheader("Point counts by season")
-presence_all = pd.read_csv(f"{PROCESSED_DIR}/feature_table_presence.csv")
+presence_all = pd.read_csv(f"{PROCESSED_DIR}/feature_table_presence_{selected_species_key}.csv")
 naive_bg_all = pd.read_csv(f"{PROCESSED_DIR}/feature_table_background_naive.csv")
 targetgroup_bg_all = pd.read_csv(f"{PROCESSED_DIR}/feature_table_background_targetgroup.csv")
 counts_df = pd.DataFrame({
@@ -118,4 +123,5 @@ counts_df = pd.DataFrame({
     "Naive BG": [int((naive_bg_all["season"] == s).sum()) for s in SEASONS],
     "Target BG": [int((targetgroup_bg_all["season"] == s).sum()) for s in SEASONS],
 })
+st.sidebar.caption("Background counts are species-independent (same points/effort surface for every species).")
 st.sidebar.dataframe(counts_df, hide_index=True)

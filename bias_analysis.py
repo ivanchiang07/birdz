@@ -1,11 +1,10 @@
-"""Compare Model A (naive background) vs Model B (target-group background)."""
+"""Compare Model A (naive background) vs Model B (target-group background), per species."""
 import os
 
 import joblib
 import pandas as pd
 
-from config import FEATURE_COLS, MODELS_DIR, OUTPUTS_DIR
-from build_prediction_grid import build_conus_grid, predict_all_seasons, _default_raster_paths
+from config import SPECIES, FEATURE_COLS, MODELS_DIR, PROCESSED_DIR, OUTPUTS_DIR
 
 
 def compare_feature_importance(bundle_a: dict, bundle_b: dict, feature_cols: list) -> pd.DataFrame:
@@ -26,27 +25,33 @@ def compare_prediction_surfaces(pred_a: pd.DataFrame, pred_b: pd.DataFrame) -> d
 if __name__ == "__main__":
     os.makedirs(OUTPUTS_DIR, exist_ok=True)
 
-    bundle_a = joblib.load(f"{MODELS_DIR}/model_a_rf_naive.joblib")
-    bundle_b = joblib.load(f"{MODELS_DIR}/model_b_rf_targetgroup.joblib")
+    # Prediction surfaces are read from the already-built prediction_grid.csv (produced by
+    # build_prediction_grid.py, which must run first) rather than recomputed here --
+    # avoids redundantly re-running the slow land-cover buffer sampling a second time.
+    grid = pd.read_csv(f"{PROCESSED_DIR}/prediction_grid.csv")
 
-    importance_df = compare_feature_importance(bundle_a, bundle_b, FEATURE_COLS)
-    importance_df.to_csv(f"{OUTPUTS_DIR}/feature_importance_comparison.csv", index=False)
-    print(importance_df.to_string(index=False))
+    for species_key, info in SPECIES.items():
+        bundle_a = joblib.load(f"{MODELS_DIR}/model_a_rf_naive_{species_key}.joblib")
+        bundle_b = joblib.load(f"{MODELS_DIR}/model_b_rf_targetgroup_{species_key}.joblib")
 
-    seasonal_paths, bio_paths, nlcd_path = _default_raster_paths()
-    grid = build_conus_grid()
-    pred_a = predict_all_seasons(bundle_a, grid, seasonal_paths, bio_paths, nlcd_path)
-    pred_b = predict_all_seasons(bundle_b, grid, seasonal_paths, bio_paths, nlcd_path)
+        importance_df = compare_feature_importance(bundle_a, bundle_b, FEATURE_COLS)
+        importance_df.to_csv(f"{OUTPUTS_DIR}/feature_importance_comparison_{species_key}.csv", index=False)
+        print(f"\n{info['common_name']}")
+        print(importance_df.to_string(index=False))
 
-    comparison = compare_prediction_surfaces(pred_a, pred_b)
-    print(f"Prediction surface correlation (A vs B): {comparison['correlation']:.3f}")
-    print(f"Mean absolute difference: {comparison['mean_abs_diff']:.3f}")
+        species_grid = grid[grid["species"] == species_key]
+        pred_a = species_grid[species_grid["model"] == "naive"][["lon", "lat", "season", "predicted_suitability"]]
+        pred_b = species_grid[species_grid["model"] == "target_group"][["lon", "lat", "season", "predicted_suitability"]]
 
-    with open(f"{OUTPUTS_DIR}/bias_comparison_summary.md", "w") as f:
-        f.write("# Bias Comparison: Naive Random Background vs. Target-Group Background\n\n")
-        f.write(f"- Predicted-surface correlation (A vs. B): {comparison['correlation']:.3f}\n")
-        f.write(f"- Mean absolute difference in predicted suitability: {comparison['mean_abs_diff']:.3f}\n")
-        f.write(f"- Grid points compared: {comparison['n_points']}\n\n")
-        f.write("## Feature importance comparison\n\n")
-        f.write(importance_df.to_markdown(index=False))
-        f.write("\n")
+        comparison = compare_prediction_surfaces(pred_a, pred_b)
+        print(f"Prediction surface correlation (A vs B): {comparison['correlation']:.3f}")
+        print(f"Mean absolute difference: {comparison['mean_abs_diff']:.3f}")
+
+        with open(f"{OUTPUTS_DIR}/bias_comparison_summary_{species_key}.md", "w") as f:
+            f.write(f"# Bias Comparison: Naive Random Background vs. Target-Group Background ({info['common_name']})\n\n")
+            f.write(f"- Predicted-surface correlation (A vs. B): {comparison['correlation']:.3f}\n")
+            f.write(f"- Mean absolute difference in predicted suitability: {comparison['mean_abs_diff']:.3f}\n")
+            f.write(f"- Grid points compared: {comparison['n_points']}\n\n")
+            f.write("## Feature importance comparison\n\n")
+            f.write(importance_df.to_markdown(index=False))
+            f.write("\n")

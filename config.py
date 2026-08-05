@@ -5,6 +5,10 @@ SPECIES = {
         "scientific_name": "Turdus migratorius",
         "common_name": "American Robin",
     },
+    "dark_eyed_junco": {
+        "scientific_name": "Junco hyemalis",
+        "common_name": "Dark-eyed Junco",
+    },
 }
 DEFAULT_SPECIES = "american_robin"
 

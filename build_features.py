@@ -124,7 +124,7 @@ def build_training_feature_table(occurrence_csv: str, seasonal_raster_paths: dic
 
 
 if __name__ == "__main__":
-    from config import RAW_DIR, PROCESSED_DIR, MAX_PRESENCE_POINTS, BACKGROUND_CAP, WORLDCLIM_RESOLUTION, LANDCOVER_YEAR
+    from config import SPECIES, RAW_DIR, PROCESSED_DIR, MAX_PRESENCE_POINTS, BACKGROUND_CAP, WORLDCLIM_RESOLUTION, LANDCOVER_YEAR
 
     monthly_paths = {
         var: sorted(f"{RAW_DIR}/worldclim/monthly/wc2.1_{WORLDCLIM_RESOLUTION}_{var}_{m:02d}.tif" for m in range(1, 13))
@@ -137,15 +137,20 @@ if __name__ == "__main__":
     }
     nlcd_path = f"{RAW_DIR}/landcover/landcover_conus_{LANDCOVER_YEAR}.tif"
 
-    presence_df = pd.read_csv(f"{RAW_DIR}/gbif_presence.csv")
-    if len(presence_df) > MAX_PRESENCE_POINTS:
-        presence_df = presence_df.sample(n=MAX_PRESENCE_POINTS, random_state=42).reset_index(drop=True)
-        presence_df.to_csv(f"{RAW_DIR}/gbif_presence.csv", index=False)
-        print(f"Subsampled presence to {MAX_PRESENCE_POINTS} rows for laptop-scale feature engineering")
+    # Presence is species-specific; background (naive + target-group) is not, so it's
+    # built once below and reused across every species in SPECIES.
+    for species_key, info in SPECIES.items():
+        raw_path = f"{RAW_DIR}/gbif_presence_{species_key}.csv"
+        presence_df = pd.read_csv(raw_path)
+        if len(presence_df) > MAX_PRESENCE_POINTS:
+            presence_df = presence_df.sample(n=MAX_PRESENCE_POINTS, random_state=42).reset_index(drop=True)
+            presence_df.to_csv(raw_path, index=False)
+            print(f"Subsampled {info['common_name']} presence to {MAX_PRESENCE_POINTS} rows")
 
-    presence_features = build_training_feature_table(f"{RAW_DIR}/gbif_presence.csv", seasonal_paths, bio_paths, nlcd_path)
-    presence_features["label"] = 1
-    presence_features.to_csv(f"{PROCESSED_DIR}/feature_table_presence.csv", index=False)
+        presence_features = build_training_feature_table(raw_path, seasonal_paths, bio_paths, nlcd_path)
+        presence_features["label"] = 1
+        presence_features.to_csv(f"{PROCESSED_DIR}/feature_table_presence_{species_key}.csv", index=False)
+        print(f"{info['common_name']}: {len(presence_features)} presence rows with features")
 
     naive_bg = pd.read_csv(f"{RAW_DIR}/background_naive.csv")
     naive_bg_features = attach_features(naive_bg, seasonal_paths, bio_paths, nlcd_path)
