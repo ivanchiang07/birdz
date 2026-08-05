@@ -93,3 +93,23 @@ is discussed in `docs/failure_analysis.md`.
 Importance is fairly evenly distributed across climate variables and all six land-cover
 types — no single feature dominates, which is itself evidence the model is picking up
 genuine multi-factor habitat signal rather than one shortcut. Contrast with Model A below.
+
+**Feature importance, Model A (naive background)**, highest to lowest:
+
+| feature | importance |
+|---|---|
+| pct_urban | 0.437 |
+| bio15_precip_seasonality | 0.086 |
+| pct_grassland_shrub | 0.083 |
+| bio4_temp_seasonality | 0.073 |
+| pct_agriculture | 0.070 |
+| pct_forest | 0.056 |
+| pct_wetland | 0.047 |
+| seasonal_precip | 0.047 |
+| seasonal_tmin | 0.036 |
+| seasonal_tmax | 0.033 |
+| pct_water | 0.031 |
+
+A single feature — `pct_urban` — accounts for 43.7% of everything this model learned,
+nearly 4x any other feature. That imbalance, and why it appears here but not in Model B
+above, is the subject of `docs/failure_analysis.md`.
