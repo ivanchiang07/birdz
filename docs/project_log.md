@@ -513,3 +513,52 @@ justifications — readable end to end by anyone with no prior context. Written 
 this document is condensed from the spec, plan, this log, and the four deliverables into
 one coherent narrative rather than a link list). README updated with a pointer to it as
 the recommended starting point for new readers.
+
+### Post-completion: documentation completeness check
+
+User asked to verify the `.md` deliverables were complete. `docs/model_method.md` had
+Model B's feature importance table but not Model A's (naive background), even though the
+prose explicitly says "Contrast with Model A below" — a dangling reference. The numbers
+existed in `outputs/feature_importance_comparison.csv` already; added the missing table
+(pct_urban 43.7%, next-highest bio15_precip_seasonality 8.6% — nearly 5x gap, the same
+imbalance already described in `failure_analysis.md`, just missing from this one file).
+No other deliverable had a similar gap on inspection.
+
+### Post-completion: occurrence counts by season + background-point visualization
+
+Two more app additions, both requested together:
+
+1. **"Point counts by season" sidebar table** — Season / Occurrences / Naive BG / Target
+   BG counts for all four seasons, read directly from the three feature tables. Makes the
+   balance claims in `model_method.md` (6,558-6,755 presence per season, etc.) visible and
+   checkable inside the app itself, not just in prose.
+2. **Background-point overlay toggle** — a checkbox (default off, to keep the default view
+   uncluttered) that plots the currently-selected background model's actual points
+   (small, semi-transparent white markers) on top of the suitability heatmap, alongside the
+   existing occurrence-point overlay. Label and underlying data source both follow the
+   existing Background model radio, so switching between naive/target-group while the
+   toggle is on updates the overlay to match — this is the direct visual complement to the
+   "target-group background approximates birder effort" claim that's otherwise only
+   argued in text.
+
+**Verified live**: point-counts table renders exact values matching the feature tables
+(spot-checked via the browser's accessibility tree, not just visually). Background-point
+overlay confirmed for target-group (legend correctly reads "Background points, Target-group
+background (4152)" for Winter, points visible scattered under the heatmap). Switching the
+Background model radio to Naive random background correctly changed the map title, the
+top-drivers table (pct_urban back to #1, matching Model A), and the checkbox's own label
+text to "(Naive random background)".
+
+**Bug found while testing, not code — a rendering quirk**: switching the Background model
+radio produced a blank/white map (no heatmap dots, though the red occurrence points and
+legend still showed) until any map interaction — panning, zooming, or the modebar's Reset
+view button — forced a redraw, after which the correct naive-model heatmap appeared
+(overwhelmingly low-suitability/dark, consistent with Model A's known urban-shortcut
+behavior). Confirmed via the browser console and by inspecting the live Plotly figure's
+trace data directly (`document.querySelector('.js-plotly-plot').data`) that the
+suitability trace's lat/lon/color arrays were fully present and correct the whole time —
+this is a client-side MapLibre GL paint timing issue tied to Streamlit swapping the
+figure's data on rerun, not a data or app-logic bug. Not fixed (would require digging into
+Plotly's map-canvas internals for a cosmetic, self-resolving issue); noting it here so it
+isn't mistaken for a real bug if seen again. Did not encounter this on initial page load
+or on season changes, only on switching the Background model.

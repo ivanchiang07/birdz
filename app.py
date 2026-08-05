@@ -16,6 +16,10 @@ MODEL_IMPORTANCE_COLS = {
     "target_group": "importance_model_b_targetgroup",
     "naive": "importance_model_a_naive",
 }
+BACKGROUND_FILES = {
+    "target_group": "feature_table_background_targetgroup.csv",
+    "naive": "feature_table_background_naive.csv",
+}
 
 st.set_page_config(page_title="Where Do the Birds Go?", layout="wide")
 st.title("Where Do the Birds Go?")
@@ -26,6 +30,9 @@ selected_season = st.sidebar.selectbox("Season", [s.capitalize() for s in SEASON
 selected_model_label = st.sidebar.radio("Background model", list(MODEL_LABELS.values()))
 selected_model_key = next(k for k, v in MODEL_LABELS.items() if v == selected_model_label)
 show_occurrences = st.sidebar.checkbox("Show actual occurrence points", value=True)
+show_background = st.sidebar.checkbox(
+    f"Show background points ({MODEL_LABELS[selected_model_key].split(' (')[0]})", value=False
+)
 
 grid = pd.read_csv(f"{PROCESSED_DIR}/prediction_grid.csv")
 subset = grid[(grid["season"] == selected_season.lower()) & (grid["model"] == selected_model_key)]
@@ -46,6 +53,21 @@ fig = px.scatter_map(
     title=f"{selected_species_label} — predicted suitability ({selected_season}, {selected_model_label})",
 )
 fig.update_traces(marker=dict(size=9, opacity=0.85), name="Predicted suitability", showlegend=False)
+
+# Background points added before occurrence points so real occurrences (the more
+# important layer) render on top when both are shown together.
+if show_background:
+    background_df = pd.read_csv(f"{PROCESSED_DIR}/{BACKGROUND_FILES[selected_model_key]}")
+    background_subset = background_df[background_df["season"] == selected_season.lower()]
+    background_label = MODEL_LABELS[selected_model_key].split(" (")[0]
+    fig.add_trace(go.Scattermap(
+        lat=background_subset["lat"], lon=background_subset["lon"],
+        mode="markers",
+        marker=dict(size=3, color="white", opacity=0.45),
+        name=f"Background points, {background_label} ({len(background_subset)})",
+        showlegend=True,
+        hoverinfo="skip",
+    ))
 
 if show_occurrences:
     presence = pd.read_csv(f"{PROCESSED_DIR}/feature_table_presence.csv")
@@ -84,3 +106,16 @@ st.sidebar.dataframe(
     .head(5),
     hide_index=True,
 )
+
+st.sidebar.markdown("---")
+st.sidebar.subheader("Point counts by season")
+presence_all = pd.read_csv(f"{PROCESSED_DIR}/feature_table_presence.csv")
+naive_bg_all = pd.read_csv(f"{PROCESSED_DIR}/feature_table_background_naive.csv")
+targetgroup_bg_all = pd.read_csv(f"{PROCESSED_DIR}/feature_table_background_targetgroup.csv")
+counts_df = pd.DataFrame({
+    "Season": [s.capitalize() for s in SEASONS],
+    "Occurrences": [int((presence_all["season"] == s).sum()) for s in SEASONS],
+    "Naive BG": [int((naive_bg_all["season"] == s).sum()) for s in SEASONS],
+    "Target BG": [int((targetgroup_bg_all["season"] == s).sum()) for s in SEASONS],
+})
+st.sidebar.dataframe(counts_df, hide_index=True)
