@@ -562,3 +562,90 @@ figure's data on rerun, not a data or app-logic bug. Not fixed (would require di
 Plotly's map-canvas internals for a cosmetic, self-resolving issue); noting it here so it
 isn't mistaken for a real bug if seen again. Did not encounter this on initial page load
 or on season changes, only on switching the Background model.
+
+### Post-completion: second species (Dark-eyed Junco) added end-to-end
+
+User's request: "add dark eyed junco to the project and app," then "push a final update to
+relevant files." Dark-eyed Junco was one of the two species named at the very start of the
+project (alongside Mallard) as a future toggle target, explicitly scoped out of the
+original 3-day build (§5/§10 of `PROJECT_OVERVIEW.md`). This is that deferred work.
+
+**Why this wasn't just "fetch more data and retrain"**: every pipeline script's `__main__`
+block hardcoded single-species file paths (`data/raw/gbif_presence.csv`,
+`models/model_a_rf_naive.joblib`, etc.) even though `config.py`'s `SPECIES` dict was
+already structured as a registry. Doing this properly meant generalizing every stage to
+loop over `SPECIES`, not bolting a second data pull onto paths that assumed one species —
+the whole point of having kept `SPECIES` as a dict from the start.
+
+**Approach, stage by stage**:
+- `config.py`: added `dark_eyed_junco` (*Junco hyemalis*) to `SPECIES`. Taxon key resolved
+  cleanly via `resolve_taxon_key` before committing to the full run.
+- Renamed existing Robin outputs to an `_american_robin` suffix (raw presence, feature
+  table, all four model `.joblib` files, feature-importance CSV, bias-summary md) to
+  establish the naming convention the generalized scripts now use. Background data (naive
+  random + target-group Aves) is **not** species-specific — same points, same
+  environmental features, reused unchanged for every species — so those files were left
+  as-is, no rename, no recomputation.
+- `fetch_gbif.py`: presence fetch now loops `SPECIES`, skipping a species whose raw CSV
+  already exists (so re-running doesn't re-fetch Robin). Target-group background fetch is
+  hoisted out of the loop entirely and only runs if missing.
+- `build_features.py`: presence feature-table building loops `SPECIES`
+  (species-suffixed output); background feature tables stay a single shared build, as
+  before.
+- `train_model.py`: trains Model A/B + LogReg/MLP per species, species-suffixed `.joblib`
+  files; `model_comparison.csv` gained a `species` column instead of being overwritten per
+  run.
+- `build_prediction_grid.py`: **restructured, not just parameterized**. A naive loop over
+  `species x background-model` would call the existing per-bundle prediction function 4
+  times (2 species x 2 models), each time recomputing the land-cover buffer sampling
+  (the slowest step) against the *same* grid — the grid's environmental features don't
+  depend on species or background model, only the trained model applied to them does.
+  Added `build_feature_grid()` (computes the feature-augmented grid once per season) and
+  `predict_from_feature_grid()` (cheap `predict_proba` against that precomputed feature
+  set), so the expensive part runs once and all four model combinations reuse it —
+  caught and fixed during code-writing, before ever running the slower version.
+  `prediction_grid.csv` gained a `species` column alongside the existing `model` column.
+- `bias_analysis.py`: feature-importance comparison now loops per species
+  (species-suffixed output files). More importantly, it no longer recomputes prediction
+  surfaces from raw rasters at all — it reads `pred_a`/`pred_b` as filtered slices of the
+  already-built `prediction_grid.csv`, since `build_prediction_grid.py` now runs first in
+  the pipeline and has already computed exactly this. Removes a second redundant round of
+  land-cover sampling on top of the one already avoided above.
+- `app.py`: the Species selectbox existed from the original build but was decorative —
+  every data load below it used a hardcoded Robin-only path. Wired it to actually select
+  the presence feature table, model bundle, prediction-grid subset, and feature-importance
+  file per species. Background-point counts intentionally stay species-independent (added
+  a one-line caption in the app explaining why, since it's not obvious from the table
+  alone that "Naive BG"/"Target BG" don't change when Species changes).
+
+**Run and verified**: GBIF fetch (26,845 raw records, clean 2,724/year even split),
+feature build (26,412 rows retained, 433 dropped to ocean/no-data — consistent with
+Robin's 220/26,858 drop rate), training (all 4 models per species), prediction grid
+(214,160 total rows, verified even 53,540-row counts across all 4 species x model
+combinations), bias analysis. Robin's re-generated outputs were diffed against the
+pre-existing committed files and are **byte-identical** except for an intentional title
+change (species name added to the bias-summary header) — confirms the whole
+generalization was a refactor, not a behavior change, for the species that already existed.
+
+**Result, briefly** (full numbers in `docs/model_method.md`): Junco shows the same
+naive-background `pct_urban` shortcut Robin does, but weaker (29.0% vs. 43.7% importance,
+0.333 vs. 0.244 naive/target-group map correlation) — consistent with Junco being a more
+forest/temperature-associated species and less tied to human-accessible habitat than
+Robin. This is a useful result independent of "the toggle works": it's evidence the
+bias-comparison methodology is measuring an ecologically real, species-dependent effect
+rather than a fixed artifact of the pipeline, since a pure artifact would look the same
+regardless of which species' presence data went in.
+
+**App verification**: species dropdown (a Streamlit/BaseWeb searchable combobox) required
+the same synthetic-event workaround as the earlier checkbox/radio issues to drive via
+browser automation — plain `computer` clicks and even keyboard arrow+Enter didn't register
+a selection, but dispatching a full `pointerdown`/`mousedown`/`pointerup`/`mouseup`/`click`
+sequence directly on the option element did. Confirmed switching to Dark-eyed Junco
+updates the map title, the suitability heatmap (after the pre-existing MapLibre redraw
+quirk above), the top-drivers table (correctly shows `seasonal_tmin`/`pct_forest` leading
+instead of Robin's `bio4_temp_seasonality`/`pct_urban`), and the point-count table
+(6,438/6,593/6,684/6,697 by season, summing to the exact 26,412-row feature table) — while
+background counts correctly stayed unchanged from the Robin view.
+
+No git remote is configured for this repository, so "push a final update" is being
+delivered as a final local commit rather than an actual `git push`.

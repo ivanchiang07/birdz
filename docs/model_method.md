@@ -113,3 +113,66 @@ genuine multi-factor habitat signal rather than one shortcut. Contrast with Mode
 A single feature — `pct_urban` — accounts for 43.7% of everything this model learned,
 nearly 4x any other feature. That imbalance, and why it appears here but not in Model B
 above, is the subject of `docs/failure_analysis.md`.
+
+## Second species: Dark-eyed Junco
+
+Added after the American Robin build as validation that the pipeline and the bias-
+comparison methodology generalize, not just work for one species. Same data sources, same
+feature set, same two-model (naive vs. target-group background) design, same
+identically-configured Random Forest — the only input that changes is which species'
+presence records are used. 26,845 presence records fetched (same year/month-stratified
+GBIF search, 2015-2025), 26,412 retained after feature joining, balanced across seasons
+(6,438-6,697 per season). Background (both naive and target-group) is shared with Robin
+unchanged — it's a birder-effort surface independent of which species is being modeled.
+
+**Results:**
+
+| Model | ROC-AUC | PR-AUC |
+|---|---|---|
+| Model A — RF, naive background | 0.986 | 0.981 |
+| **Model B — RF, target-group background (primary)** | **0.897** | **0.918** |
+| Logistic Regression, target-group background | 0.779 | 0.824 |
+| MLP, target-group background | 0.833 | 0.870 |
+
+**Feature importance, Model B (primary)**, highest to lowest:
+
+| feature | importance |
+|---|---|
+| seasonal_tmin | 0.130 |
+| seasonal_tmax | 0.117 |
+| pct_forest | 0.110 |
+| bio15_precip_seasonality | 0.094 |
+| bio4_temp_seasonality | 0.094 |
+| pct_urban | 0.088 |
+| seasonal_precip | 0.082 |
+| pct_wetland | 0.082 |
+| pct_agriculture | 0.068 |
+| pct_grassland_shrub | 0.067 |
+| pct_water | 0.067 |
+
+**Feature importance, Model A (naive background)**, highest to lowest:
+
+| feature | importance |
+|---|---|
+| pct_urban | 0.290 |
+| bio4_temp_seasonality | 0.152 |
+| bio15_precip_seasonality | 0.123 |
+| pct_agriculture | 0.072 |
+| pct_forest | 0.063 |
+| pct_grassland_shrub | 0.066 |
+| seasonal_tmin | 0.060 |
+| seasonal_tmax | 0.059 |
+| seasonal_precip | 0.054 |
+| pct_wetland | 0.031 |
+| pct_water | 0.029 |
+
+**Comparison to Robin**: the same naive-background urban shortcut appears —
+`pct_urban` is still Model A's single largest feature — but at a smaller magnitude
+(29.0% vs. Robin's 43.7%), and Model B's temperature-driven features (`seasonal_tmin`,
+`seasonal_tmax`) lead instead of being roughly tied with land cover, consistent with
+Junco's biology as a winter "snowbird" whose range is primarily temperature-driven.
+Naive/target-group predicted-surface correlation is 0.333 (vs. Robin's 0.244) — still
+substantial disagreement, but less than Robin's. This is the expected direction of effect
+for a less urban-associated species and is independent evidence the bias-comparison
+methodology tracks something ecologically real rather than a fixed pipeline artifact: if
+the "bias" measured were purely an artifact of the code, it would not differ by species.

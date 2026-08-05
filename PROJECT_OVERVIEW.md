@@ -80,6 +80,18 @@ overwhelmingly dark with sharp bright spikes exactly at cities; Model B's is a s
 geographically coherent gradient. Full derivation and interpretation in
 `docs/failure_analysis.md`.
 
+**The same bias, on a second species, at a different magnitude.** Dark-eyed Junco (a
+forest-associated winter "snowbird," a deliberate ecological contrast to Robin's
+urban-adjacent habits) was added as a second species after the initial build, run through
+the identical pipeline. The same naive-background shortcut appears — `pct_urban` is still
+Model A's single largest feature — but noticeably weaker: **29.0%** importance (vs.
+Robin's 43.7%) and a higher naive/target-group map correlation (**0.333** vs. 0.244). This
+is exactly what the ecology would predict (a species less tied to human-accessible
+habitat should show less of an accessibility shortcut), and it's independent evidence the
+bias-comparison methodology is measuring something real rather than a pipeline artifact —
+if it were an artifact of the code, it should look the same regardless of species. Full
+numbers in `docs/model_method.md`'s Junco section.
+
 ## 4. How to reproduce it
 
 ```bash
@@ -96,9 +108,12 @@ python bias_analysis.py         # naive vs. target-group comparison -- the headl
 streamlit run app.py            # interactive map
 ```
 
-No credentials are required (see §6 for why this changed from the original plan).
-`pytest` runs the automated test suite (19 tests, pure-logic modules only — see §8 for
-why the rest of the pipeline is verified by running it, not by mocked tests).
+No credentials are required (see §6 for why this changed from the original plan). Every
+script above loops over every entry in `config.py`'s `SPECIES` dict automatically and
+skips work it detects is already done (e.g. a species' presence CSV already fetched), so
+re-running the pipeline after adding a new species only does the incremental work for
+that species. `pytest` runs the automated test suite (19 tests, pure-logic modules only —
+see §8 for why the rest of the pipeline is verified by running it, not by mocked tests).
 
 ## 5. Design decisions and their justifications
 
@@ -107,13 +122,16 @@ brainstorming (`docs/superpowers/specs/2026-08-04-bird-species-distribution-desi
 before any code was written; a few were revised during implementation when reality
 disagreed with the plan (flagged below, full account in §7).
 
-**Species: American Robin, continental US, one species this pass.**
+**Species: American Robin first, Dark-eyed Junco added second, continental US.**
 Two more species (Mallard for aquatic habitat, Dark-eyed Junco for a strong seasonal
-migrant) were part of the original ambition but explicitly scoped out once the 3-day
-deadline was known. The code architecture keeps species as a config parameter everywhere
-(`config.py`'s `SPECIES` dict) rather than hardcoding "robin" in logic, so adding a
-species is a data-pull and a config entry, not a rewrite — the app's species dropdown
-already reflects this (currently one entry, structurally ready for more).
+migrant) were part of the original ambition but explicitly scoped out of the initial
+3-day build. The code architecture kept species as a config parameter everywhere from the
+start (`config.py`'s `SPECIES` dict) rather than hardcoding "robin" in logic, specifically
+so adding a species later would be a data-pull and a config entry, not a rewrite. That bet
+paid off: Dark-eyed Junco was added post-completion by adding one `SPECIES` entry and
+generalizing every pipeline stage's `__main__` block to loop over `SPECIES` instead of
+assuming one hardcoded species (§6, §7) — no changes to any pipeline *logic*, only to what
+it iterates over. Mallard remains deferred (§10).
 
 **Toggle mechanism: interactive Streamlit app with a map, not a static output.**
 Explicitly what the user wanted from the start, confirmed before committing to any stack.
@@ -246,13 +264,14 @@ bias_analysis.py              The centerpiece comparison: Model A vs. Model B fe
                                importance and predicted-map correlation. Produces the
                                numbers in §3.
 
-app.py                        Streamlit app. Sidebar: species (currently one option),
-                               season (4 options), background model (naive vs.
-                               target-group), and a checkbox to overlay actual GBIF
-                               occurrence points. Main panel: the suitability map with
-                               state outlines, colored by a direct per-point value
-                               mapping (not a density estimate -- see §7 for why this
-                               distinction mattered).
+app.py                        Streamlit app. Sidebar: species (American Robin / Dark-eyed
+                               Junco), season (4 options), background model (naive vs.
+                               target-group), checkboxes to overlay actual GBIF occurrence
+                               points and the selected background model's own points, a
+                               top-drivers table, and a point-count-by-season table. Main
+                               panel: the suitability map with state outlines, colored by
+                               a direct per-point value mapping (not a density estimate --
+                               see §7 for why this distinction mattered).
 ```
 
 Raw and processed data (`data/raw/`, `data/processed/`) are gitignored — too large to
@@ -349,6 +368,19 @@ one stable value per cell, not a point cloud needing density smoothing. Fixed by
 switching to `scatter_map`, which maps each point's color directly and stably to its own
 value.
 
+**Adding the second species surfaced one real inefficiency, caught before it cost real
+time.** The first draft of the multi-species prediction-grid build simply looped
+`species x background-model` and called the existing per-bundle prediction function for
+each combination — correct, but it silently recomputed the land-cover buffer sampling
+(the pipeline's slowest step) once per combination, even though the grid's environmental
+features don't depend on species or background model at all, only the trained model
+applied to them does. Caught during code review before running it, not after a slow run —
+`build_prediction_grid.py` was restructured to compute the feature-augmented grid once per
+season and apply all four model bundles to that single feature set, cutting the redundant
+work by 4x. `bias_analysis.py` similarly used to recompute both models' full prediction
+surfaces from raw rasters; it now reads them from `prediction_grid.csv`, which
+`build_prediction_grid.py` has already built.
+
 ## 8. Testing philosophy
 
 19 automated tests (`pytest`), all in pure-logic modules: date-to-season mapping,
@@ -384,17 +416,19 @@ the real pipeline against real data and checking the real numbers is what did.
 ## 10. Current state and what's deferred
 
 **Done**: all 13 originally-planned tasks, plus the app polish round (model toggle,
-occurrence overlay, stable map colors, state outlines) and the full corrected-data
-re-run triggered by the January-bias bug. All four required deliverables are written
-from real, verified pipeline output. All 19 tests pass. Working tree is clean; full
-history in git.
+occurrence overlay, stable map colors, state outlines, point-count table, background-point
+overlay), the full corrected-data re-run triggered by the January-bias bug, and a second
+species (Dark-eyed Junco) added end-to-end -- data fetch, feature tables, four trained
+models, prediction grid, bias analysis, and app wiring, all verified. All four required
+deliverables are written from real, verified pipeline output. All 19 tests pass. Working
+tree is clean; full history in git.
 
 **Explicitly deferred, not forgotten**:
 - Clickable map points linking to Google Earth / street-level imagery — the user asked
   for this "eventually," not now. Streamlit's `st.plotly_chart(..., on_select=...)`
   click-event API is the natural mechanism when this gets picked up.
-- Mallard and Dark-eyed Junco as additional species — the config-driven architecture
-  supports this as a data-pull-plus-config-entry, not a rewrite.
+- Mallard as a third species — the same config-driven architecture that made adding
+  Dark-eyed Junco a data-pull-plus-config-entry (§5) applies unchanged.
 - eBird effort-covariate bias correction, if data-access approval comes through outside
   the original timeline.
 - Spatial cross-validation, hyperparameter tuning, SHAP explanations — all explicitly

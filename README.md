@@ -1,11 +1,15 @@
-# Where Do the Birds Go? — American Robin Species Distribution Model
+# Where Do the Birds Go? — Species Distribution Model
 
-Predicts American Robin (*Turdus migratorius*) presence across the continental US from
-seasonal climate and land-cover variables, and quantifies how citizen-science sampling
-bias affects the result — the naive-background model's feature importance is dominated
-by proximity to urban areas (43.7%), which collapses to 11.0% once background points are
-drawn from the same birder-effort surface as the presence data (target-group background).
-See `docs/failure_analysis.md` for the full result.
+Predicts species presence across the continental US from seasonal climate and land-cover
+variables, and quantifies how citizen-science sampling bias affects the result. Two
+species are modeled — American Robin (*Turdus migratorius*) and Dark-eyed Junco (*Junco
+hyemalis*), toggleable in the app — with American Robin as the primary/headline example:
+its naive-background model's feature importance is dominated by proximity to urban areas
+(43.7%), which collapses to 11.0% once background points are drawn from the same
+birder-effort surface as the presence data (target-group background). Dark-eyed Junco, a
+more forest-associated species, shows the same effect at a smaller magnitude (29.0% ->
+8.8%) — see `docs/model_method.md` for both species' full numbers and
+`docs/failure_analysis.md` for the Robin-focused result in depth.
 
 **New to this project? Start with [`PROJECT_OVERVIEW.md`](PROJECT_OVERVIEW.md)** — a
 single self-contained document covering what this is, every design decision and its
@@ -42,6 +46,11 @@ python build_prediction_grid.py # CONUS prediction grid for the app
 python bias_analysis.py         # naive vs. target-group background comparison -- the headline result
 streamlit run app.py            # interactive map -- the headline figure
 ```
+
+Every script loops over every species in `config.py`'s `SPECIES` dict automatically
+(currently American Robin and Dark-eyed Junco) and skips a species' data it detects is
+already fetched/built, so adding a species is just adding a `SPECIES` entry and re-running
+the pipeline.
 
 `pytest` runs the pure-logic test suite (season/land-cover mapping, seasonal composite
 arithmetic including nodata handling, background point generation).

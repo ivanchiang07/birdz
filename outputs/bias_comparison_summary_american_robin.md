@@ -1,4 +1,4 @@
-# Bias Comparison: Naive Random Background vs. Target-Group Background
+# Bias Comparison: Naive Random Background vs. Target-Group Background (American Robin)
 
 - Predicted-surface correlation (A vs. B): 0.244
 - Mean absolute difference in predicted suitability: 0.460

@@ -1,5 +1,9 @@
-model,roc_auc,pr_auc
-"Model A (RF, naive background)",0.9867552697875892,0.9836250453816205
-"Model B (RF, target-group background)",0.8206156145027328,0.8494826559129885
-Logistic Regression (target-group background),0.6678918393638227,0.7226915619217888
-MLP (target-group background),0.7219508457464283,0.7636289276871323
+species,model,roc_auc,pr_auc
+American Robin,"Model A (RF, naive background)",0.9867552697875892,0.9836250453816205
+American Robin,"Model B (RF, target-group background)",0.8206155588585917,0.8494824524189153
+American Robin,Logistic Regression (target-group background),0.6678918393638227,0.7226915619217888
+American Robin,MLP (target-group background),0.7219508457464283,0.7636289276871323
+Dark-eyed Junco,"Model A (RF, naive background)",0.9861023790522886,0.9812710738368463
+Dark-eyed Junco,"Model B (RF, target-group background)",0.8968250841673466,0.9184537999977932
+Dark-eyed Junco,Logistic Regression (target-group background),0.7785123077400513,0.8242245863183097
+Dark-eyed Junco,MLP (target-group background),0.8329662928246429,0.8702544934676528
