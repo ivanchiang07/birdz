@@ -7,6 +7,11 @@ by proximity to urban areas (43.7%), which collapses to 11.0% once background po
 drawn from the same birder-effort surface as the presence data (target-group background).
 See `docs/failure_analysis.md` for the full result.
 
+**New to this project? Start with [`PROJECT_OVERVIEW.md`](PROJECT_OVERVIEW.md)** — a
+single self-contained document covering what this is, every design decision and its
+justification, the full implementation journey (including bugs found and fixed), the
+results in depth, and where everything else lives.
+
 Full design: [`docs/superpowers/specs/2026-08-04-bird-species-distribution-design.md`](docs/superpowers/specs/2026-08-04-bird-species-distribution-design.md).
 Implementation plan: [`docs/superpowers/plans/2026-08-04-bird-species-distribution.md`](docs/superpowers/plans/2026-08-04-bird-species-distribution.md).
 Running decision log (what changed during implementation and why): [`docs/project_log.md`](docs/project_log.md).

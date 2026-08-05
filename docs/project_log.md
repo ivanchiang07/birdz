@@ -504,3 +504,12 @@ idea independent of its own stated purpose.
 task-tracking system was reset partway through (likely a context-compaction side effect on
 this long session) but the actual project state — files, git history, this log — was
 unaffected; the tracker was rebuilt from the real state rather than guessed.
+
+### Post-completion: single consolidated project reference
+
+User requested one file synthesizing the whole project — decisions, progression,
+justifications — readable end to end by anyone with no prior context. Written as
+`PROJECT_OVERVIEW.md` at the repo root (README stays focused on quick setup/reproduction;
+this document is condensed from the spec, plan, this log, and the four deliverables into
+one coherent narrative rather than a link list). README updated with a pointer to it as
+the recommended starting point for new readers.
