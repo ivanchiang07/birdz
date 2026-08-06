@@ -24,7 +24,8 @@ were chosen; comparing them is the whole deliverable.
 ## 2. The assignment
 
 This project answers a capstone brief titled "Where do the birds go? Species distribution
-from citizen science" (source: `Capstone project requirements.pdf`, in this repo). The
+from citizen science" (the assignment brief is course material and is not redistributed
+here). The
 brief's own framing, verbatim in spirit:
 
 > Can you predict where a species is observed from environmental variables, and what does
