@@ -44,8 +44,33 @@ python build_features.py        # seasonal composites, land-cover buffers, featu
 python train_model.py           # Random Forest (A/B) + LogReg/MLP comparison
 python build_prediction_grid.py # CONUS prediction grid for the app
 python bias_analysis.py         # naive vs. target-group background comparison -- the headline result
+python make_report_figures.py   # report figures 1 and 2, drawn from the outputs above
 streamlit run app.py            # interactive map -- the headline figure
 ```
+
+Runtime on a laptop is roughly 1-2 hours end to end, dominated by the GBIF fetch
+(rate-limited, ~15 min per species) and the 1 km land-cover buffer sampling in
+`build_features.py` and `build_prediction_grid.py` (CPU-bound, ~20 min each). Nothing needs
+a GPU. Downloads total ~2 GB (WorldClim monthly rasters plus the LCMAP CONUS mosaic) and are
+cached, so re-running skips anything already on disk.
+
+### Where the data comes from
+
+| Source | What | How it is obtained |
+|---|---|---|
+| [GBIF](https://www.gbif.org) | Occurrence records for both species, plus all-Aves target-group background | `fetch_gbif.py`, public search API, no account needed |
+| [WorldClim 2.1](https://www.worldclim.org) | Monthly tmin/tmax/precipitation + BIO4/BIO15 | `fetch_environmental.py`, direct download |
+| [USGS LCMAP](https://www.usgs.gov/special-topics/lcmap) | Land cover, 2021 | `fetch_environmental.py`, via Microsoft Planetary Computer STAC |
+
+### Main results
+
+| Artifact | What it shows |
+|---|---|
+| `report/report.pdf` | The 5-page write-up: schematic, results, methods, failure analysis |
+| `outputs/headline_figure_bias_comparison.png` | Predicted suitability under both background models |
+| `outputs/figure2_main_results.png` | Feature-importance collapse and model comparison |
+| `outputs/feature_importance_comparison_<species>.csv` | Per-feature importance, both models |
+| `models/model_comparison.csv` | ROC-AUC / PR-AUC for all 4 models × 2 species |
 
 Every script loops over every species in `config.py`'s `SPECIES` dict automatically
 (currently American Robin and Dark-eyed Junco) and skips a species' data it detects is

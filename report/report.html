@@ -1,0 +1,334 @@
+<meta charset="utf-8">
+<title>Where Do the Birds Go?</title>
+<style>
+  @page { size: letter; margin: 0.7in 0.82in; }
+  html { font-size: 9.6pt; }
+  body {
+    font-family: "Iowan Old Style", Charter, "Palatino Linotype", Palatino, Georgia, serif;
+    line-height: 1.34; color: #16151C; margin: 0;
+    hyphens: auto; text-align: justify;
+  }
+  h1 { font-size: 19pt; line-height: 1.12; margin: 0 0 4pt; letter-spacing: -0.01em; }
+  .sub { font-size: 11.5pt; color: #4A4658; font-style: italic; margin: 0 0 10pt; }
+  .byline {
+    font-size: 8.5pt; color: #6E6A7C; margin: 0 0 14pt;
+    padding-bottom: 10pt; border-bottom: 1.5pt solid #16151C;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: 0.02em;
+  }
+  h2 {
+    font-size: 12pt; margin: 13pt 0 4pt; letter-spacing: -0.005em;
+    border-bottom: 0.5pt solid #C8CBC2; padding-bottom: 3pt;
+  }
+  h3 { font-size: 10.5pt; margin: 9pt 0 3pt; font-style: italic; font-weight: 600; }
+  p { margin: 0 0 6pt; }
+  .abstract {
+    background: #F1F3EE; border-left: 2.5pt solid #1B6E6A;
+    padding: 9pt 12pt; margin: 0 0 12pt; font-size: 9.8pt; line-height: 1.38;
+  }
+  .abstract p { margin: 0; }
+  figure { margin: 7pt 0; page-break-inside: avoid; text-align: center; }
+  figure img { width: 80%; height: auto; }
+  figure.span > img { width: 62%; }
+  figure.narrow img { width: 100%; }
+  figure.wide img { width: 100%; }
+  figcaption {
+    font-size: 8.4pt; color: #3A3846; text-align: left;
+    margin-top: 5pt; line-height: 1.35;
+  }
+  figcaption b { color: #16151C; }
+  table {
+    width: 100%; border-collapse: collapse; font-size: 9pt;
+    margin: 8pt 0 10pt; font-variant-numeric: tabular-nums;
+  }
+  th, td { text-align: left; padding: 3.5pt 8pt 3.5pt 0; border-bottom: 0.5pt solid #D6D9D0; }
+  th {
+    font-size: 7.8pt; text-transform: uppercase; letter-spacing: 0.06em;
+    color: #4A4658; font-weight: 600; border-bottom: 0.8pt solid #6E6A7C;
+    font-family: ui-monospace, Menlo, monospace;
+  }
+  td.n { font-family: ui-monospace, Menlo, monospace; font-size: 8.6pt; text-align: right; }
+  th.n { text-align: right; }
+  tr.hl td { background: #E7F0EE; font-weight: 600; }
+  code {
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 8.8pt; background: #EDEFEA; padding: 0.5pt 2.5pt;
+  }
+  ul { margin: 0 0 8pt; padding-left: 14pt; }
+  li { margin-bottom: 3.5pt; }
+  .lead { font-weight: 600; }
+  .cols { column-count: 2; column-gap: 0.30in; }
+  .cols > h2:first-child { margin-top: 0; }
+  figure.span { column-span: all; }
+  h2 { break-after: avoid; } h3 { break-after: avoid; }
+  .foot {
+    column-span: all; margin-top: 12pt; padding-top: 7pt; border-top: 0.5pt solid #C8CBC2;
+    font-size: 8pt; color: #6E6A7C; font-family: ui-monospace, Menlo, monospace;
+    text-align: left;
+  }
+</style>
+
+<h1>Where Do the Birds Go?</h1>
+<p class="sub">Quantifying citizen-science sampling bias in species distribution models</p>
+<p class="byline">American Robin (<i>Turdus migratorius</i>) &amp; Dark-eyed Junco (<i>Junco hyemalis</i>) · Continental United States · GBIF 2015–2025</p>
+
+<div class="abstract">
+<p><b>Summary.</b> Citizen-science occurrence data records where <i>observers</i> go, not where
+animals are. We quantify how much this matters by training pairs of otherwise-identical
+Random Forest classifiers that differ in exactly one respect: how background (contrast)
+points are drawn. For the American Robin, urban land cover accounts for <b>43.7%</b> of all
+feature importance under naive random background, collapsing to <b>11.0%</b> when background
+points are drawn from the same observer-effort surface as the occurrences. The two models'
+predicted maps correlate at only <b>0.244</b>. Critically, the naive model scores <i>higher</i>
+on every accuracy metric (0.987 vs 0.821 ROC-AUC) while being the less useful model — it has
+an easier, spurious question to answer. Replicating the entire pipeline on a second,
+ecologically contrasting species (Dark-eyed Junco) reproduces the signature at a weaker
+magnitude (29.0% → 8.8%), in the direction ecology predicts, establishing that the effect is
+biological rather than an artifact of the implementation.</p>
+</div>
+
+<figure class="span">
+  <img src="../outputs/figure1_schematic.png" alt="Project schematic showing the two-arm controlled design">
+  <figcaption><b>Figure 1 — Study design.</b> Three point sets enter an identical feature-engineering
+  stage, then diverge into two model arms. Model A contrasts occurrences against uniformly
+  random points; Model B contrasts the same occurrences against records of <i>all</i> bird
+  species, which share the occurrences' observer-effort pattern. Features, algorithm,
+  hyperparameters and random seed are held constant, so any difference in output is
+  attributable solely to background choice.</figcaption>
+</figure>
+
+<div class="cols">
+<h2>1 · Introduction</h2>
+
+<p>Species distribution models (SDMs) predict where a species occurs from environmental
+covariates. When trained on citizen-science data such as GBIF, they inherit a structural
+problem: a record exists only where an animal was present <i>and</i> a person was there to
+report it. The second condition is pure human geography — roads, parks, cities, weekends —
+and has nothing to do with the species.</p>
+
+<p>This report asks two questions. First, can we predict robin and junco occurrence across
+the continental United States from seasonal climate and land cover? Second, and more
+importantly: <i>does correcting for observer bias change the answer, and by how much?</i>
+The second question is the contribution. We treat background-point selection as an
+experimental variable and measure its effect under otherwise identical conditions.</p>
+
+<h2>2 · Methods</h2>
+
+
+<h3>2.1 Occurrence data</h3>
+<p>Occurrences were retrieved from GBIF's synchronous search API for 2015–2025, filtered to
+human observations within the United States carrying coordinates and coordinate uncertainty
+below 1 km. Because 20.2 million Robin records match these filters and only ~30,000 were
+needed, sampling strategy is consequential. We stratify by <b>(year, month)</b> — 132 strata —
+drawing an equal quota from each. Section 5.1 explains why a simpler year-only stratification
+silently failed. After feature joining, 26,638 Robin and 26,412 Junco records remained,
+balanced across all four seasons (6,438–6,755 per season).</p>
+
+<h3>2.2 Background data</h3>
+<p>GBIF provides presence-only data: it records where birds were seen, never where they were
+confirmed absent. Classification therefore requires a contrast set. We construct two:</p>
+<ul>
+<li><b>Naive random background</b> — 20,000 locations drawn uniformly within the continental
+US bounding box, replicated across four seasons; 43,396 rows survive feature joining. The
+~46% attrition is expected, since the bounding rectangle includes ocean and foreign territory.</li>
+<li><b>Target-group background</b> — 17,869 records of <i>any</i> bird (class Aves) under
+identical filters; 16,865 rows survive. This approximates "everywhere a birder looked,"
+independent of what they found (Phillips et al., 2009).</li>
+</ul>
+<p>Background sets are shared across species, since observer effort does not depend on which
+bird is being modelled.</p>
+
+<h3>2.3 Environmental features</h3>
+<p>Eleven features per point. Climate comes from WorldClim 2.1. We deliberately do <i>not</i>
+use the 19 standard BIOCLIM variables as the primary climate signal, because they are annual
+summaries — a winter and a summer observation at the same coordinates would receive identical
+values, making a season toggle meaningless. Instead we build four season-specific composites
+by averaging the relevant monthly minimum temperature, maximum temperature and precipitation
+layers. Two BIOCLIM variables are retained deliberately (BIO4 temperature seasonality, BIO15
+precipitation seasonality) because they measure how <i>variable</i> a site is across the year,
+a static property complementary to the seasonal composites.</p>
+<p>Land cover comes from USGS LCMAP (2021), an eight-class NLCD-derived product mosaicked
+from ~422 CONUS tiles. Since a single 30 m pixel is not meaningful habitat description, we
+compute the percentage of six collapsed classes within a 1 km buffer of each point, after
+reprojecting to an equal-area metre-based CRS. Categorical resampling is nearest-neighbour,
+never interpolation — averaging class codes would invent nonexistent land-cover types.</p>
+
+<h3>2.4 Models</h3>
+<p>Random Forest (300 trees, scikit-learn defaults otherwise), trained per species on each
+background set, with an 80/20 stratified split and a fixed seed. Logistic Regression and a
+small multi-layer perceptron (32, 16) serve as comparison baselines on the target-group data;
+both receive standardised features, which the forest does not require since axis-aligned
+splits are scale-invariant.</p>
+<p><b>Model choice.</b> With eleven features and tens of thousands of rows, this is the regime
+where tree ensembles match or beat neural networks on tabular data (Grinsztajn et al., 2022).
+Ecological limits are often sharp thresholds a single split captures exactly but a smooth
+network must approximate; weak features are ignored by trees for free; and an MLP is
+approximately rotation-invariant, having no reason to prefer our actual feature axes over
+arbitrary blends of them, whereas trees are axis-aligned — the correct prior when axes are
+meaningful engineered quantities. Since this study's deliverable is an <i>explanation</i> of a
+bias, native feature importance was also a functional requirement.</p>
+
+<h2>3 · Results</h2>
+
+<figure class="span wide">
+  <img src="../outputs/figure2_main_results.png" alt="Bar charts of feature importance collapse and model comparison">
+  <figcaption><b>Figure 2 — Main results.</b> <b>(A)</b> Share of total feature importance held by
+  <code>pct_urban</code>. Under naive background it is the dominant feature for both species;
+  under target-group background it falls to roughly its honest ecological contribution. The
+  effect is weaker for the Dark-eyed Junco, a less urban-associated species. <b>(B)</b> Held-out
+  ROC-AUC for all four models. The naive-background forest scores highest on both species while
+  being the least trustworthy model — it is answering an easier question.</figcaption>
+</figure>
+
+<h3>3.1 The bias is large and it changes the map</h3>
+<p>For the American Robin, <code>pct_urban</code> accounts for 43.7% of Model A's total feature
+importance — nearly four times any other single feature — and collapses to 11.0% in Model B,
+where importance instead distributes near-evenly across climate and all six land-cover types.</p>
+
+<table>
+<thead><tr><th>Measure</th><th class="n">Robin A (naive)</th><th class="n">Robin B (corrected)</th><th class="n">Junco A</th><th class="n">Junco B</th></tr></thead>
+<tbody>
+<tr><td>ROC-AUC</td><td class="n">0.987</td><td class="n">0.821</td><td class="n">0.986</td><td class="n">0.897</td></tr>
+<tr><td>PR-AUC</td><td class="n">0.984</td><td class="n">0.849</td><td class="n">0.981</td><td class="n">0.918</td></tr>
+<tr class="hl"><td><code>pct_urban</code> importance</td><td class="n">43.7%</td><td class="n">11.0%</td><td class="n">29.0%</td><td class="n">8.8%</td></tr>
+<tr><td>Mean predicted suitability</td><td class="n">0.131</td><td class="n">0.571</td><td class="n">0.122</td><td class="n">0.536</td></tr>
+<tr class="hl"><td>A-vs-B map correlation</td><td class="n" colspan="2">0.244</td><td class="n" colspan="2">0.333</td></tr>
+</tbody>
+</table>
+
+<p>The correlation figure matters most. Across all 53,540 grid cells the two models' predicted
+surfaces agree at only <i>r</i> = 0.244. Bias correction does not shave a few points off a
+metric; it produces a materially different answer to "where are robins." Model A predicts a
+mean suitability of 0.131 across the country — most of the US is not near a city — against
+Model B's 0.571.</p>
+
+<figure class="narrow">
+  <img src="../outputs/headline_figure_bias_comparison.png" alt="Side-by-side predicted suitability maps under both models">
+  <figcaption><b>Figure 3 — Predicted winter suitability for the American Robin</b> under naive
+  (left) and target-group (right) background. The naive surface is dark almost everywhere with
+  sharp bright spikes on metropolitan areas; the corrected surface is a smooth, geographically
+  coherent gradient.</figcaption>
+</figure>
+
+<h3>3.2 Why this happens</h3>
+<p>A presence-versus-background classifier does not estimate occurrence. It estimates the
+<i>ratio</i> of two point densities. Writing <i>P</i>(x) for occurrence probability, <i>b</i>(x)
+for the observer-effort surface and <i>a</i>(x) for landscape availability, occurrence records
+are generated in proportion to <i>P·b·a</i>. Naive background points are generated by
+availability alone, so the ratio is <i>P·b</i> — ecology multiplied by birdwatcher density,
+inseparably confounded. Target-group points are themselves sightings, generated by <i>b·a</i>,
+so the ratio reduces to <i>P</i>: the effort term cancels.</p>
+<p>The correction is therefore not applied after the fact. There is no reweighting step. The
+bias is removed <i>by construction</i>, through the choice of denominator.</p>
+
+<h3>3.3 Replication on a contrasting species</h3>
+<p>A single striking number invites the objection that it reflects a pipeline artifact rather
+than sampling bias. We tested this by running a second species through identical code — same
+background, features, hyperparameters and seed; only the occurrence records differ. The
+Dark-eyed Junco was selected as a deliberate ecological contrast: a forest-associated montane
+and boreal breeder rather than an urban-adjacent generalist.</p>
+<p>The signature reproduces but is <b>measurably weaker</b> (29.0% → 8.8%; map correlation 0.333
+versus 0.244) — precisely the direction expected for a species less tied to human-accessible
+habitat. An implementation artifact would have produced the same magnitude twice. This also
+explains why Junco's corrected model outscores Robin's (0.897 vs 0.821): a habitat specialist
+is easier to separate from background than a generalist living wherever people do.</p>
+
+<h3>3.4 An independent ecological check</h3>
+<p>The seasonal dimension provides unplanned validation. Junco summer suitability collapses to
+a mean of 0.271, with 68.4% of the grid falling below 0.3, while every other season sits near
+0.6. The surviving habitat is not scattered: of cells scoring above 0.7 in summer, <b>82% lie
+west of −104° longitude</b> (the Rockies and Cascades) versus 41% in winter, and the median
+high-suitability cell shifts from −97.5° to −113.5° longitude. This recovers the Dark-eyed
+Junco's well-documented altitudinal and latitudinal migration from climate and land cover
+alone — the model was never given any information about migration.</p>
+
+<h2>4 · Failure analysis</h2>
+
+<p class="lead">Where the method breaks, and why.</p>
+
+<h3>4.1 The primary failure mode: background choice</h3>
+<p>The naive-background model is the failure this study exists to characterise, and its most
+dangerous property is that it <i>looks excellent</i>. It achieves 0.987 ROC-AUC and 0.984
+PR-AUC, and every standard diagnostic endorses it. Only inspecting feature importance, or
+comparing its map against a corrected model, reveals it has largely learned human
+accessibility. <b>Accuracy metrics cannot detect this failure</b>: the model performs the task
+it was given faultlessly — the task was simply the wrong one. This generalises beyond ecology.
+When labels are collected through a biased process, a high score measures fidelity to that
+process, not to reality.</p>
+
+<h3>4.2 Where the correction itself breaks</h3>
+<ul>
+<li><b>Effort is corrected; detectability is not.</b> The cancellation in §3.2 removes the
+"did anyone look here" term. It does not remove species-specific detectability — a loud robin
+on an open lawn is more likely to be recorded than a junco in dense conifer even when both are
+present and observed. Separating these requires repeat-visit survey data, which eBird
+checklists provide and GBIF does not.</li>
+<li><b>The target group must share the focal species' effort surface.</b> The cancellation
+holds only because birders who report juncos are the same people, in the same places, as those
+who report robins. Choosing a target group with different site preferences — insect records as
+background for a bird, say — would break it silently.</li>
+<li><b>The target group is not filtered to exclude the focal species.</b> A small share of our
+background consists of records of the very bird being modelled, which biases the measured
+effect <i>toward zero</i>. Our reported figures are therefore conservative.</li>
+<li><b>The output is not a calibrated probability.</b> The presence-to-background ratio is
+something we chose when deciding how many background points to draw, so occurrence probability
+is recovered only up to an unknown constant. Model B's mean of 0.571 must be read as a relative
+suitability index, not as "57% of America contains a robin."</li>
+</ul>
+
+<h3>4.3 Where evaluation is optimistic</h3>
+<p>Our train/test split is random rather than spatially blocked. Because nearby locations have
+near-identical climate and land cover (<i>spatial autocorrelation</i>), a held-out point is
+frequently a near-duplicate of a training point a few kilometres away. Reported AUCs are
+therefore optimistic for genuinely novel geography. Spatial block cross-validation — holding
+out whole regions — is the correct remedy and was scoped out for time.</p>
+<p>Separately, both models emit a point estimate with no uncertainty attached. A confident 0.9
+in a heavily surveyed suburb and a confident 0.9 in a cell nobody has ever visited render
+identically, conflating <i>aleatoric</i> uncertainty (the bird may simply be elsewhere today)
+with <i>epistemic</i> uncertainty (we have no data here). Model A's dark expanses are
+substantially the latter, silently presented as ecological confidence.</p>
+
+<h3>4.4 Where the measuring instrument is imperfect</h3>
+<p>Our headline rests on impurity-based (MDI) feature importance, which is known to favour
+high-cardinality features and to divide credit arbitrarily among correlated ones — our minimum
+and maximum temperature features correlate at <i>r</i> = 0.955, so their individual importances
+are not separately meaningful. The conclusion survives because it is a <i>within-feature</i>
+comparison across two models differing in one controlled respect, rather than a between-feature
+ranking. Permutation importance would be the more rigorous instrument.</p>
+<p>The 0.25° prediction grid is also not equal-area, since degrees of longitude narrow toward
+the poles; grid-wide means slightly over-weight northern cells. Model-to-model comparisons are
+unaffected because both arms use the identical grid.</p>
+
+<h3>4.5 Two silent data failures found during development</h3>
+<p>Both shared a signature worth naming: <b>no crash, plausible output, wrong answer.</b></p>
+<p><b>Stratification collapse.</b> The fetch initially stratified by year alone. Because GBIF
+returns results in roughly chronological order within a year, paginating from offset zero
+captured almost exclusively January — 28,166 of 28,360 records — so every row's season computed
+to "winter," silently invalidating the seasonal analysis. Nothing failed: the model trained,
+scored plausibly and produced a believable map. It surfaced only when raw occurrence points
+were plotted for an unrelated interface feature. Fixed by stratifying on (year, month). The
+corrected data showed a <i>stronger</i> bias effect, and one narrative claim in an earlier
+draft was found to have silently reversed.</p>
+<p><b>Floating-point overflow in nodata handling.</b> WorldClim marks missing data with −3.4×10³⁸,
+near the float32 limit. Averaging three monthly rasters summed three such sentinels and
+overflowed to −inf, which no longer equalled the declared nodata value — so every downstream
+nodata check silently passed missing data through as valid measurement. Fixed by masking before
+averaging, with a regression test added; the pre-existing test covered only all-valid input and
+could not have caught it.</p>
+
+<h2>5 · Conclusion</h2>
+<p>Background selection is not a technical detail of presence-only SDMs; it determines what
+question the model answers. Under naive background a Random Forest achieves near-perfect scores
+by learning where birdwatchers go; under target-group background the same algorithm on the same
+features scores lower while producing a materially different and more defensible map. That the
+effect reproduces at a species-appropriate magnitude on a contrasting species indicates it is
+ecological rather than computational.</p>
+<p>The broader lesson is methodological. The failure documented here is invisible to accuracy
+metrics, invisible to unit tests, and invisible to code review. It was detectable only by
+examining what the model had learned and by visualising the raw data. For any model trained on
+opportunistically collected data, that examination is not optional diligence — it is the
+experiment.</p>
+
+</div>
+<p class="foot">Reproducibility · All figures generated from committed pipeline outputs by
+<code>make_report_figures.py</code>. Full source, data-acquisition scripts and reproduction
+instructions: see accompanying repository README. 19 automated tests pass.</p>
