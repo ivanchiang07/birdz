@@ -5,8 +5,8 @@
 **Goal:** Build a reproducible pipeline that predicts American Robin presence across the
 continental US from seasonal climate + land-cover features, quantifies citizen-science
 sampling bias via a naive-vs-target-group-background comparison, and serves the result
-through a Streamlit app with a working season toggle — plus the four written deliverables
-the capstone brief requires.
+through a Streamlit app with a working season toggle, plus the accompanying written
+documentation.
 
 **Architecture:** A linear data pipeline (GBIF → environmental rasters → feature table →
 models → prediction grid → app) implemented as one script per stage, each runnable
@@ -20,8 +20,8 @@ pytest.
 
 ## Global Constraints
 
-- 3-day timeline — every task should produce a runnable, verifiable artifact; no step
-  should block on unbounded tuning or exploration.
+- Every task should produce a runnable, verifiable artifact; no step should block on
+  unbounded tuning or exploration.
 - Single species (American Robin, *Turdus migratorius*) for this pass. Species must be a
   config parameter everywhere (never hardcoded as "robin" in logic) — see `config.py`.
 - 4 fixed meteorological seasons only (winter/spring/summer/fall) — no month-level
@@ -868,7 +868,7 @@ git commit -m "feat: naive random background point generation"
 **Note on a spec refinement:** the spec says the prediction grid uses "the same 2.5
 arc-minute resolution as the climate rasters." At that resolution, a CONUS grid is ~870K
 points, and land-cover buffer computation is a per-point windowed raster read — too slow
-for a 3-day laptop build. This plan uses a coarser 0.25° grid (~25K points, set in
+for a laptop build. This plan uses a coarser 0.25° grid (~25K points, set in
 `config.PREDICTION_GRID_RESOLUTION_DEG`) for the *rendered* prediction grid only; the
 underlying climate/bioclim rasters themselves stay at native 2.5 arc-minute resolution for
 feature extraction accuracy. Worth a sentence in the failure analysis.
@@ -1351,7 +1351,7 @@ git commit -m "feat: CONUS prediction grid with per-season suitability"
   `compare_prediction_surfaces(pred_a, pred_b) -> dict` (keys `correlation`,
   `mean_abs_diff`, `n_points`), and on disk: `outputs/feature_importance_comparison.csv`
   (read by `app.py` in Task 11) and `outputs/bias_comparison_summary.md` — this is the
-  centerpiece evidence for the failure analysis deliverable (Task 13).
+  centerpiece evidence for the failure analysis (Task 13).
 
 - [ ] **Step 1: Write `bias_analysis.py`**
 
@@ -1418,7 +1418,7 @@ Expected: a feature-importance table printed with two columns of importances tha
 need to match, a correlation value in `[-1, 1]` (in practice should be positive, likely
 `0.3`-`0.9` — if it's above `0.98` the two backgrounds probably aren't actually different
 enough to demonstrate bias, worth a second look at Task 4/6 outputs), and both output
-files written. This is the evidence the failure analysis deliverable is built on — read
+files written. This is the evidence the failure analysis is built on — read
 `outputs/bias_comparison_summary.md` once it's written and confirm the numbers make
 narrative sense (e.g., does an urban/accessible feature rank higher under naive background
 than under target-group background, as the spec's hypothesis predicted?).
@@ -1552,7 +1552,7 @@ arithmetic, background point generation).
 
 See `docs/superpowers/specs/2026-08-04-bird-species-distribution-design.md` for the full
 design; `docs/model_method.md` and `docs/failure_analysis.md` are the model+method and
-failure-analysis deliverables.
+failure-analysis documents.
 ```
 
 - [ ] **Step 2: Commit**
@@ -1638,7 +1638,7 @@ still a valid failure-analysis finding.]
 ## Secondary limitations
 - Presence-only data (GBIF), not presence-absence: chose target-group background over
   eBird's effort-covariate approach because eBird's data-request approval (~7 days)
-  didn't fit the 3-day timeline. [Link to the spec's Data Acquisition section.]
+  was impractical here. [Link to the spec's Data Acquisition section.]
 - Climate features are 1970-2000 normals, not the actual weather on any given
   observation's date.
 - No spatial cross-validation — the 80/20 split is random, so accuracy may be optimistic
@@ -1649,7 +1649,7 @@ still a valid failure-analysis finding.]
 
 - [ ] **Step 3: Write `writeup.md`** (3-5 pages, non-specialist-readable)
 
-Sections: Question & motivation (from the brief) → Data & method (condensed from
+Sections: Question & motivation → Data & method (condensed from
 model_method.md) → Headline figure (the app screenshot / a static seasonal map) →
 Sampling bias finding (condensed from failure_analysis.md, this is the centerpiece) →
 Limitations → What we'd do with more time (eBird EBD, Mallard/Junco, spatial CV).
@@ -1677,7 +1677,7 @@ git commit -m "docs: model+method, failure analysis, write-up, and talk outline"
 - **Spec coverage:** every spec section maps to a task — GBIF/target-group background
   (Task 4), WorldClim seasonal composites + BIO4/BIO15 + NLCD (Task 5, 7), season/land-cover
   pure logic (Task 2, 3), Models A/B + LogReg/MLP (Task 8), bias analysis (Task 10), app
-  (Task 11), all 4 required deliverables (Task 12, 13).
+  (Task 11), written documentation (Task 12, 13).
 - **Two documented refinements** where the spec under-specified an implementation detail:
   prediction grid resolution (Task 7 note) and target-group background not excluding the
   focal species (Task 4 note) — both flagged inline rather than silently diverging.

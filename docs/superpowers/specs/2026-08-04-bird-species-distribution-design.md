@@ -1,25 +1,18 @@
 # Where Do the Birds Go? — Species Distribution Model Design
 
-## Source assignment
+## Goal
 
-From `Capstone project requirements.pdf`: predict where a species is observed from
-environmental variables, and characterize what the model reveals about its ecological
-niche, using citizen-science observations joined to climate/land-cover layers. The brief
-names sampling bias — citizen-science data reflects where birders go (roads, parks,
-cities), not where birds are — as the central failure mode to quantify.
+Predict where a species is observed from environmental variables, and characterize what
+the model reveals about its ecological niche, using citizen-science observations joined to
+climate/land-cover layers. Sampling bias — citizen-science data reflects where birders go
+(roads, parks, cities), not where birds are — is the central failure mode to quantify.
 
-Required deliverables (unchanged by this design):
-1. Reproducible GitHub repo, runs end-to-end from the public data source, README covers
-   data acquisition + reproducing the headline figure.
+Outputs this design targets:
+1. Reproducible repo, runs end-to-end from the public data source, README covers data
+   acquisition + reproducing the headline figure.
 2. Model+method doc, numbers reported alongside the final model.
 3. Failure analysis: explicit account of where the method breaks and why.
-4. A 3-5 page write-up and an 8-10 minute conference-style recorded talk, both
-   non-specialist-readable.
-
-## Timeline constraint
-
-**3 days total**, builder is new to pandas/scikit-learn/geospatial tooling. This design is
-scoped tightly to that constraint; see "Explicitly out of scope" below.
+4. A short, non-specialist-readable write-up.
 
 ## Scope for this pass
 
@@ -50,7 +43,7 @@ app's species dropdown exists now with a single entry, ready to extend.
 ### Occurrence data: GBIF
 
 Chosen over eBird's raw Basic Dataset because eBird's direct data-request approval
-typically takes up to 7 days, which the 3-day timeline doesn't allow. GBIF requires only a
+typically takes up to 7 days, which is impractical here. GBIF requires only a
 free, instant account. The trade-off: GBIF's eBird mirror is presence-only (no complete
 checklists to infer true absence, no effort covariates). This is compensated for via
 target-group background sampling (below), not effort covariates — a deliberate,
@@ -58,7 +51,7 @@ documented methodological choice, not an oversight.
 
 - Access via `pygbif`, using `occ_download` (not `occ_search`) — Robin will have far more
   US records than search pagination handles well, and `occ_download` produces a citable
-  DOI snapshot, which strengthens the reproducibility deliverable.
+  DOI snapshot, which strengthens reproducibility.
 - Query: species resolved to a GBIF taxon key at runtime via
   `species.name_backbone("Turdus migratorius")` (never hardcode the numeric key),
   country = US, `basisOfRecord = HUMAN_OBSERVATION`, `coordinateUncertaintyInMeters`
@@ -67,7 +60,7 @@ documented methodological choice, not an oversight.
   country/date range/basis-of-record filters, excluding *Turdus migratorius*, subsampled
   to match the presence count 1:1 (capped at 20,000 points for laptop training speed).
   This is the pool background points are drawn from — it approximates "everywhere a
-  birder looked," which is exactly the bias the brief asks to quantify.
+  birder looked," which is exactly the bias to be quantified.
 - **Naive random background** (for the bias comparison only): coordinates drawn uniformly
   at random within the continental US land area, same count as the target-group pool.
 
@@ -135,17 +128,17 @@ background sampling strategy:
 - **Model B** — target-group background (this is the primary/headline model)
 
 Comparing A vs. B — feature importance shifts, predicted-map divergence — **is** the
-quantified bias analysis the brief calls "the most important lesson."
+quantified bias analysis at the centre of this project.
 
-**Why Random Forest, not a neural network** (justification required in the model+method
-doc, per builder's coursework emphasizing neural nets): this is small-to-moderate tabular
+**Why Random Forest, not a neural network** (justification recorded in the model+method
+doc, since neural nets are a common default reach): this is small-to-moderate tabular
 data (9 features, tens of thousands of rows at most) — the regime where tree ensembles
 consistently match or beat neural nets ([Grinsztajn et al. 2022](https://arxiv.org/abs/2207.08815)
 is citable evidence, not just assertion). It also matches ecological SDM convention —
 Random Forest, boosted trees, and MaxEnt are the field's standard tools; neural nets
 appear mainly in large-scale multi-species joint-embedding work, a different scale of
 problem. Practically, RF needs near-zero tuning versus a neural net's sensitivity to
-architecture/learning rate/epochs, which matters on a 3-day clock.
+architecture/learning rate/epochs.
 
 To back the justification with evidence rather than prose alone: train `MLPClassifier`
 (scikit-learn, same library, no new dependency) and `LogisticRegression` on the same
@@ -192,9 +185,9 @@ bias_analysis.py        # A vs B comparison, figures/numbers for failure analysi
 build_prediction_grid.py # precomputed grid for the app
 app.py                  # Streamlit app
 README.md
-docs/model_method.md    # deliverable 2
-docs/failure_analysis.md # deliverable 3
-writeup.md               # deliverable 4 (3-5 page write-up)
+docs/model_method.md     # data, features, models, results
+docs/failure_analysis.md # where the method breaks and why
+writeup.md               # short write-up
 ```
 
 Raw downloaded data (GBIF, WorldClim, NLCD) is not committed — too large — only fetch

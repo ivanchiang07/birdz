@@ -110,5 +110,5 @@ collapsed to ~99% January data, and a deprecated Plotly map component), are in
 - `train_model.py` — Random Forest (naive vs. target-group background) + LogReg/MLP
 - `build_prediction_grid.py`, `bias_analysis.py` — prediction grid and bias comparison
 - `app.py` — Streamlit app
-- `docs/model_method.md`, `docs/failure_analysis.md` — deliverables 2 and 3
+- `docs/model_method.md`, `docs/failure_analysis.md` — methods and limitations
 - `report/report.pdf` — the 5-page write-up (schematic, results, methods, failure analysis)

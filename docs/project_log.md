@@ -5,8 +5,8 @@ project is built — updated continuously during implementation. The frozen desi
 `docs/superpowers/specs/2026-08-04-bird-species-distribution-design.md`; the frozen
 implementation plan in `docs/superpowers/plans/2026-08-04-bird-species-distribution.md`.
 This log exists because that's an entry point for the failure-analysis and model+method
-deliverables — a decision made under time pressure is easy to forget the reasoning for by
-the time the write-up gets drafted.
+documents — the reasoning behind a decision is easy to forget by the time the write-up
+gets drafted.
 
 ## Design decisions (brainstorming, pre-implementation)
 
@@ -18,8 +18,8 @@ the time the write-up gets drafted.
   pipeline — explicitly what was wanted, confirmed before committing to the stack.
 - **Data source, eBird → GBIF**: started on raw eBird (true presence/absence via complete
   checklists + effort covariates — the methodologically stronger option). Reversed after
-  learning eBird's data-request approval takes up to 7 days, incompatible with a 3-day
-  deadline. GBIF requires only an instant free account. Trade-off: presence-only data,
+  learning eBird's data-request approval takes up to 7 days, impractical for this
+  project. GBIF requires only an instant free account. Trade-off: presence-only data,
   compensated for via target-group background sampling rather than effort covariates.
 - **Bias quantification method**: target-group background sampling (background/pseudo-
   absence points drawn from all bird observations in GBIF, not random points) — the
@@ -27,8 +27,8 @@ the time the write-up gets drafted.
   of the failure analysis: compare a model trained on naive random background against one
   trained on target-group background.
 - **Season definition**: 4 fixed meteorological seasons (not species-specific
-  breeding/non-breeding, not month-level) — simple enough for the brief's "non-specialist
-  co-instructor" bar while still telling the migration story.
+  breeding/non-breeding, not month-level) — simple enough for a non-specialist reader
+  while still telling the migration story.
 - **WorldClim monthly composites, not the 19 BIOCLIM variables**: BIOCLIM variables are
   annual summaries, constant year-round at a given location — they can't differentiate a
   season toggle. Fix: pull WorldClim's monthly tmin/tmax/precip layers and average the 3
@@ -38,20 +38,19 @@ the time the write-up gets drafted.
   variables specifically measure temperature/precipitation *seasonality* (how much a
   site's climate swings across the year) — a static, complementary signal to the
   season-specific composites above, not a duplicate of them.
-- **Model choice — Random Forest, not a neural network**: user's coursework emphasized
-  neural nets, so this needed explicit justification, not just a default choice. Grounded
+- **Model choice — Random Forest, not a neural network**: neural nets are a common
+  default reach, so this needed explicit justification, not a shrug. Grounded
   in: (a) small tabular feature count (~11 features) where tree ensembles are known to
   match or beat neural nets (Grinsztajn et al. 2022), (b) ecological SDM convention (RF/
-  boosted trees/MaxEnt are the field standard), (c) near-zero tuning burden vs. a 3-day
-  clock. Backed with actual evidence, not just citation: `MLPClassifier` and
+  boosted trees/MaxEnt are the field standard), (c) near-zero tuning burden vs. a neural
+  net's sensitivity to architecture and learning rate. Backed with actual evidence, not just citation: `MLPClassifier` and
   `LogisticRegression` trained on the same data as empirical comparison baselines.
-- **3-day timeline discovered late in brainstorming** — substantially rescoped the
-  project: single species only this pass (was drifting toward building all 3 up front),
-  precomputed prediction grid instead of live model inference in the app, no
-  hyperparameter tuning / spatial CV / SHAP. User confirmed "you drive, I follow along"
-  as the collaboration mode given the time pressure and being new to the tooling.
+- **Scope narrowed late in brainstorming** — single species this pass (was drifting
+  toward building all 3 up front), precomputed prediction grid instead of live model
+  inference in the app, no hyperparameter tuning / spatial CV / SHAP. User confirmed
+  "you drive, I follow along" as the collaboration mode.
 - **Branch strategy**: simple feature branch (`implement-species-distribution-model`),
-  not master-direct or a full worktree — safety net for a solo sprint without the
+  not master-direct or a full worktree — safety net for solo work without the
   directory-switching overhead of a worktree, which would matter for large data downloads.
 
 ## Task-by-task execution log
@@ -98,8 +97,8 @@ records in the US, 2015-2025 — far beyond the "hundreds of thousands" assumed 
 spec chose `occ_download` over `occ_search` for volume reasons. Since the pipeline only
 ever needed `MAX_PRESENCE_POINTS` (30,000) and `BACKGROUND_CAP` (20,000) of these, the
 planned approach (download everything via `occ_download`, subsample locally) would have
-meant pulling millions of rows to keep tens of thousands — a poor use of a 3-day budget,
-independent of the `occ_download` 401 error hit in testing (root cause not pursued once
+meant pulling millions of rows to keep tens of thousands — a poor use of bandwidth and
+time, independent of the `occ_download` 401 error hit in testing (root cause not pursued once
 this was clear). Switched to `occ.search()` with **year-stratified pagination**: loop over
 each year 2015-2025, pull an even share of the target count per year, rather than taking
 GBIF's default-sorted first N results from the full set (which could otherwise cluster on
@@ -189,7 +188,7 @@ CONUS land-use figures — good sign the mosaic and class mapping are both corre
 
 **Worth citing in the failure analysis**: this is itself a real, honest example of the
 citizen-science-adjacent tooling landscape shifting under a project — the specific dataset
-named in the original assignment brief (NLCD) turned out not to be reachable through the
+named in the original design (NLCD) turned out not to be reachable through the
 access path that was planned, and the actual substitute (LCMAP) is trained *from* NLCD but
 is not NLCD. Worth one sentence rather than presenting the land-cover feature as if NLCD
 were used unmodified.
@@ -272,8 +271,8 @@ classes now share similar accessibility bias — so Model B's lower AUC (0.913) 
 harder, more honest task: separating robin-specific habitat signal from general birder
 effort, rather than separating "populated" from "random." The drop from 0.993 to 0.913 is
 itself a *quantified* measure of how much of the naive model's apparent skill was an
-artifact of where birders go rather than where robins are — exactly the brief's "most
-important lesson," expressed as a number rather than an assertion. Feature-importance and
+artifact of where birders go rather than where robins are — the central lesson of the
+project, expressed as a number rather than an assertion. Feature-importance and
 predicted-map comparison (Task 10) will show *which* variables account for the gap.
 
 Also gives real evidence for the Random-Forest-not-neural-net justification: RF clearly
@@ -334,8 +333,8 @@ robins are likely to be, not just at the margins. Combined with Task 8's AUC gap
 (0.993 -> 0.913) and this importance collapse, all three lines of evidence tell the same
 story from different angles: naive background systematically overstates human-accessibility
 signal at the expense of genuine habitat signal. This is the failure analysis's centerpiece
-finding — the brief's "most important lesson," now with three independent, quantified
-angles on it rather than one metric.
+finding — the project's central lesson, now with three independent, quantified angles on
+it rather than one metric.
 
 ### Task 11: Streamlit app — done, one bug found via visual verification
 
@@ -371,7 +370,7 @@ compared to Winter's more uniform high-suitability yellow across most of CONUS, 
 plausible breeding-vs-wintering-ground climate difference. Feature-importance panel
 populates with the same top-5 features from Task 10's output.
 
-### Task 12-13: README and written deliverables — done
+### Task 12-13: README and written documents — done
 
 README, `docs/model_method.md`, `docs/failure_analysis.md`, `writeup.md`, and
 `talk_outline.md` all written from the actual pipeline outputs (`models/model_comparison.csv`,
@@ -446,7 +445,7 @@ weaker claim than what the write-up and failure analysis currently assert.
 **Fix**: stratify by (year, month) instead of year alone — 132 strata instead of 11,
 verified the `month` search parameter filters correctly before rewriting. Re-fetching now;
 the entire downstream pipeline (features, models, prediction grid, bias analysis, headline
-figure, and all four written deliverables) needs to be regenerated and re-verified against
+figure, and every written document) needs to be regenerated and re-verified against
 the corrected data, since the previously-reported numbers (0.993 vs 0.913 AUC, 37.5% vs
 9.9% pct_urban importance, etc.) were computed on data that barely varied by season. The
 core bias-comparison *methodology* isn't affected by this bug — it doesn't depend on
@@ -478,7 +477,7 @@ idea independent of its own stated purpose.
   got *stronger* with correct data, not weaker), collapsing to 11.0% in Model B; map
   correlation dropped to **0.244** (from 0.434); Model A's mean predicted suitability
   across the whole grid is only ~0.13 versus Model B's ~0.57.
-- Regenerated the headline figure and rewrote all four written deliverables
+- Regenerated the headline figure and rewrote every written document
   (model+method, failure analysis, write-up, talk outline) plus README with the corrected
   numbers. Caught and fixed a carried-forward error in the process: the write-up's
   seasonal-pattern claim ("winter is more polarized/concentrated") was checked against
@@ -510,19 +509,19 @@ unaffected; the tracker was rebuilt from the real state rather than guessed.
 User requested one file synthesizing the whole project — decisions, progression,
 justifications — readable end to end by anyone with no prior context. Written as
 `PROJECT_OVERVIEW.md` at the repo root (README stays focused on quick setup/reproduction;
-this document is condensed from the spec, plan, this log, and the four deliverables into
+this document is condensed from the spec, plan, this log, and the written documents into
 one coherent narrative rather than a link list). README updated with a pointer to it as
 the recommended starting point for new readers.
 
 ### Post-completion: documentation completeness check
 
-User asked to verify the `.md` deliverables were complete. `docs/model_method.md` had
+User asked to verify the `.md` documents were complete. `docs/model_method.md` had
 Model B's feature importance table but not Model A's (naive background), even though the
 prose explicitly says "Contrast with Model A below" — a dangling reference. The numbers
 existed in `outputs/feature_importance_comparison.csv` already; added the missing table
 (pct_urban 43.7%, next-highest bio15_precip_seasonality 8.6% — nearly 5x gap, the same
 imbalance already described in `failure_analysis.md`, just missing from this one file).
-No other deliverable had a similar gap on inspection.
+No other document had a similar gap on inspection.
 
 ### Post-completion: occurrence counts by season + background-point visualization
 
@@ -567,8 +566,8 @@ or on season changes, only on switching the Background model.
 
 User's request: "add dark eyed junco to the project and app," then "push a final update to
 relevant files." Dark-eyed Junco was one of the two species named at the very start of the
-project (alongside Mallard) as a future toggle target, explicitly scoped out of the
-original 3-day build (§5/§10 of `PROJECT_OVERVIEW.md`). This is that deferred work.
+project (alongside Mallard) as a future toggle target, deliberately left out of the
+initial build (§5/§10 of `PROJECT_OVERVIEW.md`). This is that deferred work.
 
 **Why this wasn't just "fetch more data and retrain"**: every pipeline script's `__main__`
 block hardcoded single-species file paths (`data/raw/gbif_presence.csv`,

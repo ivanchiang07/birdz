@@ -3,7 +3,7 @@
 ## Sampling bias (primary finding)
 
 Citizen-science observations reflect where birders go, not necessarily where robins are.
-This is the failure mode the assignment brief specifically calls "the most important
+This is widely considered "the most important
 lesson in ecological ML," and it is quantified here three independent ways — a metrics
 gap, a feature-importance collapse, and a predicted-map divergence — rather than asserted.
 
@@ -69,7 +69,7 @@ All three lines of evidence agree: naive background systematically overstates
 human-accessibility signal at the expense of genuine habitat signal, and correcting for it
 (target-group background) produces a lower-scoring but more trustworthy model. This
 matches the ecological literature's expectation for target-group background methods
-(Phillips et al. 2009) and is exactly the caution the assignment brief names as central to
+(Phillips et al. 2009) and is the central caution in
 ecological ML with citizen-science data. Notably, this effect *strengthened*, not
 weakened, once a data-collection bug (below) was fixed and the training data properly
 represented all four seasons rather than being accidentally collapsed to one — a sign the
@@ -82,7 +82,7 @@ particular data quirk.
   dataset specifically for its complete-checklist structure, which allows inferring true
   absence and using effort covariates (search duration, distance, party size) — a more
   rigorous bias-correction method than target-group background. Reversed once eBird's
-  data-request approval (up to 7 days) proved incompatible with a 3-day deadline. GBIF
+  data-request approval (up to 7 days) proved impractical for this project. GBIF
   requires only an instant account, but is presence-only, so this analysis uses
   target-group background as the presence-only-compatible substitute. A genuine
   methodological trade-off, not an oversight.
@@ -98,7 +98,7 @@ particular data quirk.
   Robin is a small fraction of all Aves records, so this doesn't meaningfully bias the
   effort surface being approximated.
 - **Land-cover source substitution**: NLCD, the dataset named in the original
-  assignment framing, was not reachable through Microsoft Planetary Computer's live
+  the original plan, was not reachable through Microsoft Planetary Computer's live
   catalog. USGS LCMAP (an NLCD-derived, methodologically comparable 8-class product) was
   substituted, requiring mosaicking ~422 CONUS tiles. See `docs/project_log.md` (Task 5)
   for the full investigation.

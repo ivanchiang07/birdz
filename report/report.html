@@ -164,8 +164,8 @@ Ecological limits are often sharp thresholds a single split captures exactly but
 network must approximate; weak features are ignored by trees for free; and an MLP is
 approximately rotation-invariant, having no reason to prefer our actual feature axes over
 arbitrary blends of them, whereas trees are axis-aligned — the correct prior when axes are
-meaningful engineered quantities. Since this study's deliverable is an <i>explanation</i> of a
-bias, native feature importance was also a functional requirement.</p>
+meaningful engineered quantities. Since this study's aim is an <i>explanation</i> of a bias,
+native feature importance was also a functional requirement.</p>
 
 <h2>3 · Results</h2>
 
@@ -280,7 +280,7 @@ suitability index, not as "57% of America contains a robin."</li>
 near-identical climate and land cover (<i>spatial autocorrelation</i>), a held-out point is
 frequently a near-duplicate of a training point a few kilometres away. Reported AUCs are
 therefore optimistic for genuinely novel geography. Spatial block cross-validation — holding
-out whole regions — is the correct remedy and was scoped out for time.</p>
+out whole regions — is the correct remedy and remains future work.</p>
 <p>Separately, both models emit a point estimate with no uncertainty attached. A confident 0.9
 in a heavily surveyed suburb and a confident 0.9 in a cell nobody has ever visited render
 identically, conflating <i>aleatoric</i> uncertainty (the bird may simply be elsewhere today)

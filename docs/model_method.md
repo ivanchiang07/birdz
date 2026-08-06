@@ -58,8 +58,7 @@ also matches ecological SDM convention: Random Forest, boosted trees, and MaxEnt
 field's standard tools; neural nets appear mainly in large-scale multi-species
 joint-embedding work, a different scale of problem than a single-species build. RF also
 needs near-zero tuning versus a neural net's sensitivity to architecture/learning
-rate/epochs — a real consideration on a 3-day timeline. The results below back this with
-evidence rather than citation alone.
+rate/epochs. The results below back this with evidence rather than citation alone.
 
 ## Results
 

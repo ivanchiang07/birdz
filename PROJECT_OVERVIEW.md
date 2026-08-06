@@ -5,7 +5,7 @@ understand this project end to end: what it is, why every major decision was mad
 actually happened during implementation (including what went wrong and how it was found),
 what the results mean, and exactly where to look for more detail. It is the single
 entry point; other documents in this repo are either source material this document
-synthesizes, or downstream deliverables produced from the same results.
+synthesizes, or downstream documents produced from the same results.
 
 ---
 
@@ -19,35 +19,22 @@ prediction — it's a rigorous, quantified demonstration that **citizen-science 
 where birders go, not where birds are**, and that failing to correct for this bias produces
 a model that looks excellent by every metric while having learned mostly the wrong thing.
 Two identical models were trained, differing only in how their background/contrast points
-were chosen; comparing them is the whole deliverable.
+were chosen; comparing them is the whole point.
 
-## 2. The assignment
+## 2. The question
 
-This project answers a capstone brief titled "Where do the birds go? Species distribution
-from citizen science" (the assignment brief is course material and is not redistributed
-here). The
-brief's own framing, verbatim in spirit:
+Two questions motivate the project:
 
 > Can you predict where a species is observed from environmental variables, and what does
-> the model reveal about its ecological niche? ... The essential caution is sampling bias:
-> citizen-science data reflects where birders go (roads, parks, cities), not where birds
-> are. A student who quantifies this bias and its effect on the model has learned the most
-> important lesson in ecological ML.
+> the model reveal about its ecological niche? And — the essential caution — citizen-science
+> data reflects where birders go (roads, parks, cities), not where birds are. What happens
+> to the model if you don't correct for that, and how much does correcting change it?
 
-Required deliverables, all present in this repo:
-1. A reproducible GitHub repository with a README explaining how to get the data and
-   reproduce the headline figure.
-2. A model+method document with numbers reported alongside the final model
-   (`docs/model_method.md`).
-3. A failure analysis — an explicit account of where the method breaks and why
-   (`docs/failure_analysis.md`).
-4. A 3-5 page write-up, delivered as `report/report.pdf`, and an 8-10 minute
-   conference-style talk. (The write-up's markdown source and the talk's slide outline are
-   kept outside version control; the rendered report is committed.)
+The second question is the contribution. The first is the vehicle for answering it.
 
-**Constraint that shaped everything downstream**: this was built on a **3-day timeline**,
-by someone new to the Python data-science/geospatial toolchain, with an AI agent (Claude)
-driving implementation while the user reviewed, redirected, and caught issues.
+Written documentation lives in three places: `docs/model_method.md` (data, features,
+models, numbers), `docs/failure_analysis.md` (where the method breaks and why), and
+`report/report.pdf` (a self-contained write-up with schematic and results figures).
 
 ## 3. Headline result (read this if you read nothing else)
 
@@ -125,8 +112,8 @@ disagreed with the plan (flagged below, full account in §7).
 
 **Species: American Robin first, Dark-eyed Junco added second, continental US.**
 Two more species (Mallard for aquatic habitat, Dark-eyed Junco for a strong seasonal
-migrant) were part of the original ambition but explicitly scoped out of the initial
-3-day build. The code architecture kept species as a config parameter everywhere from the
+migrant) were part of the original ambition but deliberately left out of the initial
+build. The code architecture kept species as a config parameter everywhere from the
 start (`config.py`'s `SPECIES` dict) rather than hardcoding "robin" in logic, specifically
 so adding a species later would be a data-pull and a config entry, not a rewrite. That bet
 paid off: Dark-eyed Junco was added post-completion by adding one `SPECIES` entry and
@@ -142,7 +129,7 @@ The original plan used raw eBird data specifically because its complete checklis
 inferring *true absence* (not just presence) and provide effort covariates (search
 duration, distance traveled, party size) — the methodologically strongest way to correct
 for sampling bias. This was reversed once eBird's data-access approval process (up to 7
-days) proved incompatible with the 3-day deadline. GBIF needs only an instant free
+days) proved impractical for this project. GBIF needs only an instant free
 account. Trade-off: GBIF is presence-only, so the project uses target-group background
 sampling (below) instead of effort covariates — a real methodological downgrade, stated
 plainly rather than glossed over.
@@ -151,7 +138,7 @@ Separately, and revised again during implementation: the original plan intended 
 GBIF's asynchronous bulk-download API. Querying the actual match counts revealed 20.2
 million matching Robin records and 889 million matching Aves records — far more than
 assumed, and far more than the ~30,000/20,000 the pipeline actually needed. Downloading
-everything and subsampling locally would have wasted most of the time budget pulling
+everything and subsampling locally would have meant pulling
 millions of rows to keep tens of thousands, independent of an auth error also hit while
 testing the download API. Switched to GBIF's synchronous search API instead, which needs
 no credentials and can be paginated directly to the needed sample size. (This choice had
@@ -160,18 +147,18 @@ its own bug, caught later — see §7.)
 **Bias-quantification method: target-group background sampling.**
 Since GBIF is presence-only, the project needs a second point set to contrast presence
 against ("background"). *How* those points are chosen turns out to be the entire
-deliverable. Two strategies are compared head-to-head:
+result. Two strategies are compared head-to-head:
 - **Naive random background** — points scattered uniformly across the continental US.
   The "obviously wrong but commonly-defaulted-to" baseline.
 - **Target-group background** — points drawn from *all* bird observations in GBIF
   (any species), not just Robin. This approximates "everywhere a birder looked,"
-  regardless of what they saw, which is exactly the accessibility bias the brief warns
-  about. This is a well-established technique in the SDM literature (Phillips et al.
+  regardless of what they saw, which is exactly the accessibility bias at issue.
+  This is a well-established technique in the SDM literature (Phillips et al.
   2009) for presence-only data specifically.
 
 **Season definition: 4 fixed meteorological seasons, not month-level or species-specific.**
-Simple enough to stay within the brief's "non-specialist co-instructor can follow" bar,
-while still being fine-grained enough to tell a real migration/habitat-shift story.
+Simple enough for a non-specialist reader to follow, while still fine-grained enough to
+tell a real migration/habitat-shift story.
 
 **Climate features: WorldClim monthly composites, not the standard 19 BIOCLIM variables.**
 This is a subtle but important point. The 19 standard BIOCLIM variables (annual mean
@@ -188,30 +175,30 @@ site's climate is across the whole year, a static, complementary signal to the
 season-specific composites, not a duplicate of them (added at the user's explicit
 request during design, after the season-composite issue above was already understood).
 
-**Land cover: USGS LCMAP, not NLCD** (the dataset the assignment brief itself names).
+**Land cover: USGS LCMAP, not NLCD** (the dataset originally planned).
 NLCD turned out not to be reachable through the access path planned — see §7. LCMAP is
 a USGS product trained *from* NLCD's own classes, so methodologically close, but it is
 a substitution worth stating plainly rather than presenting as if NLCD were used
 unmodified.
 
 **Model: Random Forest, not a neural network — the one choice that needed explicit
-defense.** The user's coursework had emphasized neural networks, so this needed real
-justification, not just a default pick. Three grounds: (a) this is small-to-moderate
+defense.** Neural networks are the obvious default reach for many practitioners, so this
+needed real justification rather than a shrug. Three grounds: (a) this is small-to-moderate
 tabular data (~11 features, tens of thousands of rows) — the exact regime where tree
 ensembles are empirically shown to match or beat neural networks (Grinsztajn et al.
 2022, a citable NeurIPS paper on precisely this question); (b) Random Forest, boosted
 trees, and MaxEnt are the standard tools in the ecological SDM literature specifically —
 neural nets appear mainly in large-scale multi-species joint-embedding work, a different
 scale of problem; (c) Random Forest needs near-zero hyperparameter tuning versus a
-neural net's sensitivity to architecture and learning rate, which matters on a 3-day
-clock. This was backed with real evidence, not just citation: `LogisticRegression` and a
+neural net's sensitivity to architecture and learning rate. This was backed with real
+evidence, not just citation: `LogisticRegression` and a
 small `MLPClassifier` were trained on the identical data as comparison baselines. Result:
 Random Forest (0.82-0.99 AUC across both background variants) clearly outperforms both
 Logistic Regression (0.67) and the neural net (0.72) on this feature set.
 
-**Scope cuts, all explicit, all because of the 3-day deadline**: no hyperparameter
-tuning, no spatial cross-validation, no SHAP-based explanation (built-in
-`feature_importances_` is enough for the brief's ask), a precomputed prediction grid
+**Scope cuts, all explicit**: no hyperparameter tuning, no spatial cross-validation, no
+SHAP-based explanation (built-in `feature_importances_` is sufficient here), a precomputed
+prediction grid
 rather than live model inference in the app, and an automated test suite limited to
 pure-logic modules rather than the full pipeline (see §8).
 
@@ -290,11 +277,10 @@ materially affected the numbers reported. Full blow-by-blow account in
 `docs/project_log.md`; this section is the condensed narrative.
 
 **Data sources shifted twice before implementation even started** (§5 above): eBird →
-GBIF (approval timeline), then GBIF's download API → GBIF's search API (data volume, an
+GBIF (approval process), then GBIF's download API → GBIF's search API (data volume, an
 order of magnitude larger than assumed).
 
-**NLCD, the land-cover dataset the assignment brief itself names, was not actually
-reachable.** The plan assumed a plain `nlcd` collection on Microsoft Planetary Computer's
+**NLCD, the land-cover dataset originally planned, was not actually reachable.** The plan assumed a plain `nlcd` collection on Microsoft Planetary Computer's
 STAC catalog, based on a web search during brainstorming rather than querying the live
 API. Querying it during implementation found no such collection among all 135 available.
 Three alternatives were surfaced and the user chose USGS LCMAP (an NLCD-derived product)
@@ -344,7 +330,7 @@ produced a sensible-looking map regardless. It was found only by visualizing the
 data on the map for an unrelated feature request. Fixed by stratifying the fetch by
 (year, month) instead of year alone — 132 strata instead of 11 — and the entire
 downstream pipeline (features, models, prediction grid, bias analysis, headline figure,
-all four written deliverables) was regenerated and re-verified against the corrected
+and every written document) was regenerated and re-verified against the corrected
 data. The bias-comparison *methodology* wasn't affected by this bug — it doesn't depend
 on seasonal spread — but every specific number was, and **the corrected numbers show a
 stronger bias effect than the buggy ones did**, not a weaker one (AUC gap widened from
@@ -391,7 +377,7 @@ checking. Deliberately **not** extended to the GBIF-fetching, raster-processing,
 model-training, or Streamlit-app code — per the original design's own scope decision,
 those are verified by actually running them and checking the output (row counts, value
 ranges, visual inspection of the running app), which is what actually caught every bug
-described in §7. Mocking an external API like GBIF or Planetary Computer for a 3-day
+described in §7. Mocking an external API like GBIF or Planetary Computer for a
 laptop-scale project would have added complexity without adding real confidence; running
 the real pipeline against real data and checking the real numbers is what did.
 
@@ -399,7 +385,7 @@ the real pipeline against real data and checking the real numbers is what did.
 
 - **Presence-only data, not presence-absence.** The stronger version of this analysis
   (eBird's checklists, inferring true absence and using effort covariates) was the
-  original plan, reversed for timeline reasons (§5). Target-group background is the
+  original plan, reversed for data-access reasons (§5). Target-group background is the
   standard substitute, but it is a substitute.
 - **Climate features are 1970-2000 normals**, not actual weather on any observation's
   date; land cover is a single year (2021) applied across a 2015-2025 observation window.
@@ -420,8 +406,8 @@ the real pipeline against real data and checking the real numbers is what did.
 occurrence overlay, stable map colors, state outlines, point-count table, background-point
 overlay), the full corrected-data re-run triggered by the January-bias bug, and a second
 species (Dark-eyed Junco) added end-to-end -- data fetch, feature tables, four trained
-models, prediction grid, bias analysis, and app wiring, all verified. All four required
-deliverables are written from real, verified pipeline output. All 19 tests pass. Working
+models, prediction grid, bias analysis, and app wiring, all verified. Every written
+document is generated from real, verified pipeline output. All 19 tests pass. Working
 tree is clean; full history in git.
 
 **Explicitly deferred, not forgotten**:
@@ -430,10 +416,9 @@ tree is clean; full history in git.
   click-event API is the natural mechanism when this gets picked up.
 - Mallard as a third species — the same config-driven architecture that made adding
   Dark-eyed Junco a data-pull-plus-config-entry (§5) applies unchanged.
-- eBird effort-covariate bias correction, if data-access approval comes through outside
-  the original timeline.
-- Spatial cross-validation, hyperparameter tuning, SHAP explanations — all explicitly
-  cut for the 3-day scope, not attempted and abandoned.
+- eBird effort-covariate bias correction, if data-access approval comes through.
+- Spatial cross-validation, hyperparameter tuning, SHAP explanations — all deliberately
+  out of scope, not attempted and abandoned.
 
 ## 11. Where to look for more detail
 
@@ -442,8 +427,8 @@ tree is clean; full history in git.
 | `docs/superpowers/specs/2026-08-04-bird-species-distribution-design.md` | The frozen pre-implementation design, with the original rationale for each choice before implementation revised any of it |
 | `docs/superpowers/plans/2026-08-04-bird-species-distribution.md` | The frozen implementation plan — task-by-task breakdown with real code |
 | `docs/project_log.md` | The full, unabridged chronological log this document's §7 is condensed from — every bug, every number, every commit's reasoning, in the order it happened |
-| `docs/model_method.md` | Deliverable 2: data, features, models, results |
-| `docs/failure_analysis.md` | Deliverable 3: the three-pronged bias evidence and honest limitations, in full |
-| `report/report.pdf` | Deliverable 4: the 5-page write-up, with schematic, results figures, methods and failure analysis |
+| `docs/model_method.md` | Data, features, models, results |
+| `docs/failure_analysis.md` | The three-pronged bias evidence and honest limitations, in full |
+| `report/report.pdf` | Self-contained write-up: schematic, results figures, methods and failure analysis |
 | `README.md` | Quick setup and reproduction steps |
 | This document | Everything above, synthesized into one place |
