@@ -40,9 +40,9 @@ Required deliverables, all present in this repo:
    (`docs/model_method.md`).
 3. A failure analysis — an explicit account of where the method breaks and why
    (`docs/failure_analysis.md`).
-4. A 3-5 page write-up (`writeup.md`) and an 8-10 minute conference-style talk
-   (`talk_outline.md` — a script/slide outline; the actual recording is the user's task,
-   not something an AI agent can produce).
+4. A 3-5 page write-up, delivered as `report/report.pdf`, and an 8-10 minute
+   conference-style talk. (The write-up's markdown source and the talk's slide outline are
+   kept outside version control; the rendered report is committed.)
 
 **Constraint that shaped everything downstream**: this was built on a **3-day timeline**,
 by someone new to the Python data-science/geospatial toolchain, with an AI agent (Claude)
@@ -443,7 +443,6 @@ tree is clean; full history in git.
 | `docs/project_log.md` | The full, unabridged chronological log this document's §7 is condensed from — every bug, every number, every commit's reasoning, in the order it happened |
 | `docs/model_method.md` | Deliverable 2: data, features, models, results |
 | `docs/failure_analysis.md` | Deliverable 3: the three-pronged bias evidence and honest limitations, in full |
-| `writeup.md` | Deliverable 4a: 3-5 page non-specialist write-up |
-| `talk_outline.md` | Deliverable 4b: 8-10 minute talk script/slide outline |
+| `report/report.pdf` | Deliverable 4: the 5-page write-up, with schematic, results figures, methods and failure analysis |
 | `README.md` | Quick setup and reproduction steps |
 | This document | Everything above, synthesized into one place |
