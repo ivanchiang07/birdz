@@ -7,3 +7,4 @@ models/*.joblib
 *.zip
 .DS_Store
 .ua/
+.claude/
