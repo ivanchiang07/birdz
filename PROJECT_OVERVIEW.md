@@ -11,15 +11,17 @@ synthesizes, or downstream documents produced from the same results.
 
 ## 1. What this project is, in one paragraph
 
-This is a species distribution model for the American Robin (*Turdus migratorius*) across
-the continental United States, built from citizen-science observations (GBIF) joined with
-climate (WorldClim) and land-cover (USGS LCMAP) data. It predicts where the species is
-likely to be found, broken down by season. But the actual point of the project isn't the
-prediction — it's a rigorous, quantified demonstration that **citizen-science data reflects
-where birders go, not where birds are**, and that failing to correct for this bias produces
-a model that looks excellent by every metric while having learned mostly the wrong thing.
-Two identical models were trained, differing only in how their background/contrast points
-were chosen; comparing them is the whole point.
+This is a species distribution model for two birds — the American Robin (*Turdus
+migratorius*) and the Dark-eyed Junco (*Junco hyemalis*) — across the continental United
+States, built from citizen-science observations (GBIF) joined with climate (WorldClim) and
+land-cover (USGS LCMAP) data. It predicts where each species is likely to be found, broken
+down by season. But the actual point of the project isn't the prediction — it's a rigorous,
+quantified demonstration that **citizen-science data reflects where birders go, not where
+birds are**, and that failing to correct for this bias produces a model that looks excellent
+by every metric while having learned mostly the wrong thing. For each species, two identical
+models were trained, differing only in how their background/contrast points were chosen;
+comparing them is the whole point. The second species exists to test whether that comparison
+measures real ecology or just an artifact of the code — see §3.
 
 ## 2. The question
 
@@ -80,6 +82,22 @@ bias-comparison methodology is measuring something real rather than a pipeline a
 if it were an artifact of the code, it should look the same regardless of species. Full
 numbers in `docs/model_method.md`'s Junco section.
 
+It also explains a result that would otherwise look strange: Junco's bias-corrected model
+scores *higher* than Robin's (0.897 vs. 0.821 ROC-AUC). A habitat specialist is simply
+easier to separate from background than a generalist that lives wherever people do.
+
+**An unplanned ecological validation.** The season toggle produced the strongest evidence
+in the project that the models learned real biology. Junco summer suitability collapses to
+a mean of **0.271**, with **68.4%** of the grid below 0.3, while every other season sits
+near 0.6 (Robin, by contrast, only dips from 0.61 to 0.51). The surviving habitat is not
+scattered — of cells scoring above 0.7 in summer, **82% lie west of −104° longitude** (the
+Rockies and Cascades) versus 41% in winter, and the median high-suitability cell shifts
+from −97.5° to −113.5° longitude and from 39.8°N to 43.5°N. This is the Dark-eyed Junco's
+well-documented altitudinal and latitudinal migration, recovered from climate and land
+cover alone — nothing in the pipeline was ever told that birds migrate. The mechanism is
+visible in the training data: the median summer Junco record sits in **40.1% forest cover**
+against roughly 10% in every other season.
+
 ## 4. How to reproduce it
 
 ```bash
@@ -93,6 +111,7 @@ python build_features.py        # seasonal composites, land-cover buffers, featu
 python train_model.py           # Random Forest (A/B) + LogReg/MLP comparison
 python build_prediction_grid.py # CONUS prediction grid, both models
 python bias_analysis.py         # naive vs. target-group comparison -- the headline result
+python make_report_figures.py   # report figures, drawn from the outputs above
 streamlit run app.py            # interactive map
 ```
 
@@ -244,13 +263,22 @@ train_model.py                Trains Random Forest (naive background = "Model A"
                                model bundles (model + scaler + feature list) via joblib.
 
 build_prediction_grid.py      Builds a regular 0.25-degree grid across the continental
-                               US, runs both trained models across all 4 seasons, saves
-                               a combined prediction table (lon, lat, season, model,
-                               predicted_suitability).
+                               US and runs every species x background-model combination
+                               across all 4 seasons (214,160 rows). Split into
+                               build_feature_grid() -- the expensive land-cover sampling,
+                               run once per season -- and predict_from_feature_grid(), a
+                               cheap predict_proba against that shared feature set. See
+                               §7 for why that split matters.
 
-bias_analysis.py              The centerpiece comparison: Model A vs. Model B feature
-                               importance and predicted-map correlation. Produces the
-                               numbers in §3.
+bias_analysis.py              The centerpiece comparison, per species: Model A vs. Model B
+                               feature importance and predicted-map correlation. Reads the
+                               prediction surfaces from prediction_grid.csv rather than
+                               recomputing them. Produces the numbers in §3.
+
+make_report_figures.py        Generates the report's schematic and main-results figures.
+                               Reads its numbers from the committed outputs above rather
+                               than hardcoding them, so the figures cannot drift from the
+                               results they claim to show.
 
 app.py                        Streamlit app. Sidebar: species (American Robin / Dark-eyed
                                Junco), season (4 options), background model (naive vs.
@@ -265,9 +293,9 @@ app.py                        Streamlit app. Sidebar: species (American Robin / 
 Raw and processed data (`data/raw/`, `data/processed/`) are gitignored — too large to
 commit, and fully reproducible by re-running the fetch/build scripts. Trained model
 binaries (`models/*.joblib`) are likewise gitignored; small results artifacts
-(`models/model_comparison.csv`, `outputs/*.csv`, `outputs/*.md`,
-`outputs/headline_figure_bias_comparison.png`) are committed since they're the actual
-evidence behind every number in this document.
+(`models/model_comparison.csv`, `outputs/*.csv`, `outputs/*.md`, `outputs/*.png`) are
+committed since they're the actual evidence behind every number in this document, as is
+the rendered write-up at `report/report.pdf`.
 
 ## 7. The journey: what changed, what broke, and how it was found
 
@@ -354,6 +382,23 @@ far zoomed in the viewer is — wrong chart type for data that's already a fixed
 one stable value per cell, not a point cloud needing density smoothing. Fixed by
 switching to `scatter_map`, which maps each point's color directly and stably to its own
 value.
+
+**Adding a second species was a deliberate test of the finding, not a feature request.**
+A single striking number — 43.7% — invites an obvious objection: how do you know that
+reflects real sampling bias rather than a quirk of your own pipeline? The Dark-eyed Junco
+was run through identical code (same background points, same features, same
+hyperparameters, same seed; only the occurrence records differ) specifically to answer it.
+Ecologically it is a deliberate contrast to the Robin: a forest-associated montane and
+boreal breeder rather than an urban-adjacent generalist.
+
+The result held and was weaker in the direction ecology predicts (§3), which a code
+artifact could not have produced. The architecture made this cheap: because `config.py`
+had held a `SPECIES` registry from the start, adding Junco meant one dict entry plus
+generalising each script's `__main__` block to loop over species — **no change to any
+pipeline logic**. The proof that it was a pure refactor is that Robin's regenerated
+outputs came back byte-identical to the previously committed ones. That check is worth
+generalising: when refactoring, find something that *must not* change and verify it
+didn't, which turns "I think it still works" into evidence.
 
 **Adding the second species surfaced one real inefficiency, caught before it cost real
 time.** The first draft of the multi-species prediction-grid build simply looped

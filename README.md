@@ -8,8 +8,11 @@ its naive-background model's feature importance is dominated by proximity to urb
 (43.7%), which collapses to 11.0% once background points are drawn from the same
 birder-effort surface as the presence data (target-group background). Dark-eyed Junco, a
 more forest-associated species, shows the same effect at a smaller magnitude (29.0% ->
-8.8%) — see `docs/model_method.md` for both species' full numbers and
-`docs/failure_analysis.md` for the Robin-focused result in depth.
+8.8%). That second species is the point: it was run through identical code to test whether
+the bias is real ecology or an artifact of the pipeline. A code artifact would have
+produced the same number twice. See `docs/model_method.md` for both species' full numbers,
+`docs/failure_analysis.md` for the Robin result in depth, and `report/report.pdf` for the
+self-contained write-up.
 
 **New to this project? Start with [`PROJECT_OVERVIEW.md`](PROJECT_OVERVIEW.md)** — a
 single self-contained document covering what this is, every design decision and its
@@ -108,7 +111,9 @@ collapsed to ~99% January data, and a deprecated Plotly map component), are in
 - `fetch_gbif.py`, `fetch_environmental.py`, `generate_background.py` — data acquisition
 - `build_features.py` — seasonal climate composites, land-cover buffers, feature tables
 - `train_model.py` — Random Forest (naive vs. target-group background) + LogReg/MLP
-- `build_prediction_grid.py`, `bias_analysis.py` — prediction grid and bias comparison
-- `app.py` — Streamlit app
+- `build_prediction_grid.py`, `bias_analysis.py` — prediction grid (every species x
+  background-model combination) and the bias comparison
+- `make_report_figures.py` — report schematic and results figures, built from committed outputs
+- `app.py` — Streamlit app (species, season, background-model and point-overlay toggles)
 - `docs/model_method.md`, `docs/failure_analysis.md` — methods and limitations
 - `report/report.pdf` — the 5-page write-up (schematic, results, methods, failure analysis)
