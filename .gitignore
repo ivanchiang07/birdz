@@ -7,7 +7,11 @@ models/*.joblib
 *.zip
 .DS_Store
 .ua/
-.claude/
+.claude/worktrees/
+.claude/settings.local.json
 Capstone project requirements.pdf
 writeup.md
 talk_outline.md
+.env
+.env.*
+!.env.example

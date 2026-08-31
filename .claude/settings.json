@@ -1,0 +1,2 @@
+{ "hooks": { "PreToolUse": [{ "matcher": "Read|Grep|Bash|mcp__plugin_context-mode_context-mode__ctx_.*", "hooks": [{ "type": "command",
+  "command": "/opt/anaconda3/bin/jq -r '.tool_input | tostring' | sed 's/\\.env\\.example//g' | grep -Eq '(^|[/ \"])\\.env(\\.|\"| |$)' && echo 'blocked: .env' >&2 && exit 2 || exit 0" }] }] } }
